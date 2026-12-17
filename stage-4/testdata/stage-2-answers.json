@@ -1,0 +1,154 @@
+[
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "k0",
+  "Body": "{\"ecosystem\": \"heron\", \"package\": \"libz\", \"version\": \"1.0\", \"day\": 0}",
+  "Status": 201,
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"libz\",\"version\":\"1.0\",\"day\":0}}"
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "k1",
+  "Body": "{\"ecosystem\": \"heron\", \"package\": \"libz\", \"version\": \"1.1\", \"day\": 0}",
+  "Status": 201,
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"libz\",\"version\":\"1.1\",\"day\":0}}"
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "k2",
+  "Body": "{\"ecosystem\": \"heron\", \"package\": \"libz\", \"version\": \"2.0\", \"day\": 0}",
+  "Status": 201,
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"libz\",\"version\":\"2.0\",\"day\":0}}"
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "k3",
+  "Body": "{\"ecosystem\": \"heron\", \"package\": \"libz\", \"version\": \"2.1\", \"day\": 0}",
+  "Status": 201,
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"libz\",\"version\":\"2.1\",\"day\":0}}"
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "k4",
+  "Body": "{\"ecosystem\": \"wren\", \"package\": \"api\", \"version\": \"1.0.0\", \"day\": 0}",
+  "Status": 201,
+  "Response": "{\"release\":{\"ecosystem\":\"wren\",\"package\":\"api\",\"version\":\"1.0.0\",\"day\":0}}"
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "k5",
+  "Body": "{\"ecosystem\": \"wren\", \"package\": \"api\", \"version\": \"1.1.0+b\", \"day\": 0}",
+  "Status": 201,
+  "Response": "{\"release\":{\"ecosystem\":\"wren\",\"package\":\"api\",\"version\":\"1.1.0+b\",\"day\":0}}"
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "k6",
+  "Body": "{\"package\": \"libz\", \"version\": \"1.0.0\", \"day\": 0}",
+  "Status": 201,
+  "Response": "{\"release\":{\"ecosystem\":\"plain\",\"package\":\"libz\",\"version\":\"1.0.0\",\"day\":0}}"
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "k7",
+  "Body": "{\"day\": 1, \"packages\": [{\"ecosystem\": \"heron\", \"package\": \"libz\", \"version\": \"1.0.0\"}, {\"ecosystem\": \"wren\", \"package\": \"api\", \"version\": \"1.1.0\"}]}",
+  "Status": 200,
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"libz\",\"version\":\"1.0.0\"},{\"ecosystem\":\"wren\",\"package\":\"api\",\"version\":\"1.1.0\"}],\"last_scan_day\":1}}"
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "k8",
+  "Body": "{\"day\": 2, \"packages\": [{\"ecosystem\": \"heron\", \"package\": \"libz\", \"version\": \"1.1\"}, {\"package\": \"libz\", \"version\": \"1.0.0\"}]}",
+  "Status": 200,
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"libz\",\"version\":\"1.1\"},{\"ecosystem\":\"plain\",\"package\":\"libz\",\"version\":\"1.0.0\"}],\"last_scan_day\":2}}"
+ },
+ {
+  "Path": "/advisories",
+  "Token": "F",
+  "Key": "k9",
+  "Body": "{\"advisory_id\": \"A\", \"ecosystem\": \"heron\", \"package\": \"libz\", \"ranges\": [{\"introduced\": null, \"fixed\": \"2\"}], \"severity\": 75, \"likelihood\": 100, \"day\": 3}",
+  "Status": 201,
+  "Response": "{\"advisory\":{\"advisory_id\":\"A\",\"ecosystem\":\"heron\",\"package\":\"libz\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2\"}],\"severity\":75,\"likelihood\":100,\"published_day\":3,\"exploited_day\":null}}"
+ },
+ {
+  "Path": "/yanks",
+  "Token": "F",
+  "Key": "k10",
+  "Body": "{\"ecosystem\": \"heron\", \"package\": \"libz\", \"version\": \"2.1.0\", \"day\": 3}",
+  "Status": 200,
+  "Response": "{\"yank\":{\"ecosystem\":\"heron\",\"package\":\"libz\",\"version\":\"2.1\",\"day\":3}}"
+ },
+ {
+  "Path": "/freezes",
+  "Token": "T1",
+  "Key": "k11",
+  "Body": "{\"deployment_id\": \"d1\", \"from\": 7, \"until\": 9, \"day\": 3}",
+  "Status": 201,
+  "Response": "{\"freeze\":{\"deployment_id\":\"d1\",\"from\":7,\"until\":9,\"day\":3}}"
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "k12",
+  "Body": "{\"day\": 4, \"slots\": 2}",
+  "Status": 201,
+  "Response": "{\"plan\":{\"day\":4,\"slots\":2,\"upgrades\":[{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"libz\",\"version\":\"2.0\"}]}}"
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "k13",
+  "Body": "{\"day\": 4, \"slots\": 2}",
+  "Status": 409,
+  "Response": "{\"error\":{\"code\":\"already_planned\",\"message\":\"day 4 already has a plan\"}}"
+ },
+ {
+  "Path": "/advisories/A/exploited",
+  "Token": "F",
+  "Key": "k14",
+  "Body": "{\"day\": 5}",
+  "Status": 200,
+  "Response": "{\"advisory\":{\"advisory_id\":\"A\",\"ecosystem\":\"heron\",\"package\":\"libz\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2\"}],\"severity\":75,\"likelihood\":100,\"published_day\":3,\"exploited_day\":5}}"
+ },
+ {
+  "Path": "/deployments/d1/changes",
+  "Token": "O",
+  "Key": "k15",
+  "Body": "{\"day\": 5, \"criticality\": 4}",
+  "Status": 200,
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"libz\",\"version\":\"1.0.0\"},{\"ecosystem\":\"wren\",\"package\":\"api\",\"version\":\"1.1.0\"}],\"last_scan_day\":1}}"
+ },
+ {
+  "Path": "/tokens",
+  "Token": "O",
+  "Key": "k16",
+  "Body": "{\"team_id\": \"t2\", \"token\": \"N2\", \"day\": 6}",
+  "Status": 200,
+  "Response": "{\"token\":{\"team_id\":\"t2\",\"day\":6}}"
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "k17",
+  "Body": "{\"ecosystem\": \"heron\", \"package\": \"libz\", \"version\": \"1.0.0\", \"day\": 6}",
+  "Status": 409,
+  "Response": "{\"error\":{\"code\":\"already_released\",\"message\":\"libz 1.0.0 is already released\"}}"
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "k18",
+  "Body": "{\"package\": \"late\", \"version\": \"1.0.0\", \"day\": 2}",
+  "Status": 409,
+  "Response": "{\"error\":{\"code\":\"stale_time\",\"message\":\"day 2 is before day 6\"}}"
+ }
+]

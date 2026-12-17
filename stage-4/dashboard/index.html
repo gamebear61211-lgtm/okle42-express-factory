@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Exposure operations</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/dashboard/style.css">
+<script src="/dashboard/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Exposure</h1>
+    <p>Operations</p>
+  </div>
+  <form id="opener" class="opener" autocomplete="off" novalidate>
+    <label for="token">Ops token</label>
+    <input id="token" data-testid="dashboard-token" type="text" autocomplete="off" autocapitalize="off"
+           autocorrect="off" spellcheck="false" aria-describedby="error">
+    <button data-testid="dashboard-open" type="submit" class="primary">Open</button>
+    <button id="refresh" data-testid="dashboard-refresh" type="button" disabled>Refresh</button>
+  </form>
+</header>
+
+<main>
+  <noscript><p class="notice problem">This page needs JavaScript to read the fleet.</p></noscript>
+  <p id="error" data-testid="dashboard-error" class="notice wrong" role="alert" hidden></p>
+  <div id="problem" class="notice problem" role="alert" hidden>
+    <strong id="problem-title"></strong>
+    <span id="problem-text"></span>
+  </div>
+  <p id="status" class="unseen" role="status"></p>
+
+  <section id="welcome" class="blank">
+    <h2>Open the fleet view</h2>
+    <p>Enter the ops token and choose Open to see what is exposed today. The token stays in this
+      tab’s memory and is gone when you close or reload it.</p>
+  </section>
+
+  <section id="loading" class="blank" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <h2>Reading the fleet</h2>
+    <p class="slow" hidden>The service is taking longer than usual. Still waiting.</p>
+  </section>
+
+  <div id="fleet" hidden>
+    <section aria-labelledby="summary-title">
+      <div class="heading">
+        <h2 id="summary-title">Whole fleet, day <span id="day"></span></h2>
+        <p>Every ecosystem, whatever the list below shows. <span id="read-at"></span></p>
+      </div>
+      <dl class="figures">
+        <div class="figure major"><dt>Risk</dt><dd id="risk"></dd><dd class="note">Weight of all open exposures</dd></div>
+        <div class="figure major" id="exploited-figure"><dt>Exploited and open</dt><dd id="exploited"></dd><dd class="note">Attacks are known</dd></div>
+        <div class="figure"><dt>Overdue</dt><dd id="overdue"></dd><dd class="note">Past their fix-by day</dd></div>
+        <div class="figure"><dt>Open exposures</dt><dd id="open"></dd><dd class="note">In all deployments</dd></div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="list-title">
+      <div class="heading">
+        <h2 id="list-title">Open exposures</h2>
+        <div class="filter">
+          <label for="ecosystem">Ecosystem</label>
+          <select id="ecosystem" data-testid="exposures-ecosystem" autocomplete="off">
+            <option value="">Every ecosystem</option>
+            <option value="plain">plain</option>
+            <option value="wren">wren</option>
+            <option value="heron">heron</option>
+            <option value="crane">crane</option>
+          </select>
+        </div>
+      </div>
+      <div id="list" class="list">
+        <p id="count" class="count"></p>
+        <div class="table" role="table" aria-labelledby="list-title" aria-describedby="count">
+          <div id="columns" role="rowgroup">
+            <div class="row columns" role="row">
+              <span role="columnheader">Deployment</span>
+              <span role="columnheader">Advisory</span>
+              <span role="columnheader">Package</span>
+              <span role="columnheader">Version</span>
+              <span role="columnheader">Fix by day</span>
+              <span role="columnheader">State</span>
+            </div>
+          </div>
+          <div id="exposures" data-testid="exposures" class="rows" role="rowgroup"></div>
+        </div>
+        <div id="nothing" class="blank inside" hidden>
+          <h3 id="nothing-title"></h3>
+          <p id="nothing-text"></p>
+        </div>
+        <div id="list-loading" class="blank inside" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <p>Reading exposures</p>
+          <p class="slow" hidden>The service is taking longer than usual. Still waiting.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

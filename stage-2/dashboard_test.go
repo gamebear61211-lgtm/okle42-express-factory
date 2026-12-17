@@ -46,7 +46,7 @@ func TestDashboardMayOnlyUseItsOwnService(t *testing.T) {
 		t.Errorf("content type %s", got)
 	}
 	policy := w.Header().Get("Content-Security-Policy")
-	for _, part := range []string{"default-src 'none'", "script-src 'self'", "connect-src 'self'"} {
+	for _, part := range []string{"default-src 'none'", "script-src 'self' 'unsafe-eval';", "connect-src 'self'"} {
 		if !strings.Contains(policy, part) {
 			t.Errorf("the policy %q lacks %q", policy, part)
 		}

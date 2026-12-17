@@ -172,6 +172,11 @@ func (v *server) complete(r *http.Request, e endpoint, key string, req request, 
 	if invalidBody != nil {
 		return refused(invalid(invalidBody))
 	}
+	if one, ok := req.(resolver); ok {
+		if err := one.resolve(s); err != nil {
+			return refused(invalid(err))
+		}
+	}
 	canonical, err := json.Marshal(req)
 	if err != nil {
 		return 0, nil, err
@@ -185,8 +190,8 @@ func (v *server) complete(r *http.Request, e endpoint, key string, req request, 
 
 	var status int
 	var response any
-	if req.day() < s.day {
-		failed = refuse(http.StatusConflict, "stale_time", "day %d is before day %d", req.day(), s.day)
+	if earliest := s.earliestFor(req); req.day() < earliest {
+		failed = refuse(http.StatusConflict, "stale_time", "day %d is before day %d", req.day(), earliest)
 	} else {
 		status, response, failed = req.prepare(s, caller)
 	}
@@ -293,10 +298,27 @@ func (s *state) asOf(query url.Values) (int64, *refusal) {
 	if !query.Has("as_of") {
 		return s.day, nil
 	}
-	text := query.Get("as_of")
+	return dayOf(query, "as_of", s.earliest, s.day)
+}
+
+// asOfKnown reads as_of, and the day whose knowledge a read answers with: the
+// latest without known.
+func (s *state) asOfKnown(query url.Values) (day, known int64, failed *refusal) {
+	if day, failed = s.asOf(query); failed != nil || !query.Has("known") {
+		return day, forever, failed
+	}
+	if !query.Has("as_of") {
+		return 0, 0, invalid(errors.New("known goes with as_of"))
+	}
+	known, failed = dayOf(query, "known", max(day, s.firstKnown), s.day)
+	return day, known, failed
+}
+
+func dayOf(query url.Values, name string, low, high int64) (int64, *refusal) {
+	text := query.Get(name)
 	day, err := strconv.ParseInt(text, 10, 64)
-	if err != nil || !dayText.MatchString(text) || day < s.earliest || day > s.day {
-		return 0, invalid(fmt.Errorf("as_of must be an integer from %d to %d", s.earliest, s.day))
+	if err != nil || !dayText.MatchString(text) || day < low || day > high {
+		return 0, invalid(fmt.Errorf("%s must be an integer from %d to %d", name, low, high))
 	}
 	return day, nil
 }
@@ -311,6 +333,8 @@ type exposureRow struct {
 	FixBy     int64    `json:"fix_by"`
 	Exploited bool     `json:"exploited"`
 	Overdue   bool     `json:"overdue"`
+
+	AcceptedUntil *int64 `json:"accepted_until"`
 }
 
 var limitText = regexp.MustCompile(`^[1-9][0-9]{0,2}$`)
@@ -338,7 +362,7 @@ func readExposures(s *state, caller string, query url.Values) (any, *refusal) {
 	if query.Has("ecosystem") && !isEcosystem(ecosystem) {
 		return nil, invalid(errors.New("ecosystem must be plain, wren, heron or crane"))
 	}
-	day, failed := s.asOf(query)
+	day, known, failed := s.asOfKnown(query)
 	if failed != nil {
 		return nil, failed
 	}
@@ -352,7 +376,6 @@ func readExposures(s *state, caller string, query url.Values) (any, *refusal) {
 	}
 
 	rows, more := []exposureRow{}, false
-	var listed []exposure
 	start, _ := slices.BinarySearchFunc(deployments, afterDeployment, func(d *deployment, id string) int {
 		return strings.Compare(d.ID, id)
 	})
@@ -361,30 +384,29 @@ list:
 		if caller != ops && caller != teamCaller(d.TeamID) {
 			continue
 		}
-		listed = listed[:0]
-		for e := range d.openOn(day) {
-			if (ecosystem == "" || e.advisory.Ecosystem == ecosystem) &&
-				(d.ID != afterDeployment || e.advisory.ID > afterAdvisory) {
-				listed = append(listed, e)
-			}
+		after := ""
+		if d.ID == afterDeployment {
+			after = afterAdvisory
 		}
-		slices.SortFunc(listed, func(a, b exposure) int { return strings.Compare(a.advisory.ID, b.advisory.ID) })
-		ran := d.pastRunning.at(day, d.running)
-		for _, e := range listed {
+		ran := d.ranOn(day, known)
+		for e := range d.exposures(day, known, after) {
+			if ecosystem != "" && e.advisory.Ecosystem != ecosystem {
+				continue
+			}
 			if len(rows) == limit {
 				more = true
 				break list
 			}
 			i, _ := ran.find(e.advisory.packageID)
 			rows = append(rows, exposureRow{d.ID, e.advisory.ID, e.advisory.packageID, ran.Packages[i].Version, ran.via(i),
-				e.openedDay, e.fixBy, e.advisory.exploitedBy(day), day > e.fixBy})
+				e.openedDay, e.fixBy, e.exploited, e.overdue, e.acceptedUntil})
 		}
 	}
 	return map[string]any{"exposures": rows, "has_more": more}, nil
 }
 
 func readSummary(s *state, _ string, query url.Values) (any, *refusal) {
-	day, failed := s.asOf(query)
+	day, known, failed := s.asOfKnown(query)
 	if failed != nil {
 		return nil, failed
 	}
@@ -398,15 +420,15 @@ func readSummary(s *state, _ string, query url.Values) (any, *refusal) {
 	sum.Day = day
 	for _, d := range s.order {
 		criticality := d.pastSettings.at(day, d.settings).Criticality
-		for e := range d.openOn(day) {
+		for e := range d.exposures(day, known, "") {
 			sum.OpenExposures++
-			if day > e.fixBy {
+			if e.overdue {
 				sum.Overdue++
 			}
-			if e.advisory.exploitedBy(day) {
+			if e.exploited {
 				sum.ExploitedOpen++
 			}
-			sum.Risk += e.weight(criticality, day)
+			sum.Risk += e.weight(criticality)
 		}
 	}
 	return sum, nil
@@ -445,9 +467,9 @@ func (v *server) reset(w http.ResponseWriter, r *http.Request) {
 func (v *server) load(w http.ResponseWriter, r *http.Request) {
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImport))
 	var lines io.Reader
-	var earlier bool
+	var from *record
 	if err == nil {
-		lines, earlier, err = parseExport(raw)
+		lines, from, err = parseExport(raw)
 	}
 	if err != nil {
 		writeRefusal(w, invalid(err))
@@ -459,9 +481,9 @@ func (v *server) load(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s, err := next.fill(lines)
-	if err == nil && earlier {
-		err = next.append(&record{Earlier: true})
-		s.cameFromEarlierStage()
+	if err == nil && from != nil {
+		err = next.append(from)
+		s.mark(from)
 	}
 	if err != nil {
 		next.discard()

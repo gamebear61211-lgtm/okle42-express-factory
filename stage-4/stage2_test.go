@@ -51,7 +51,7 @@ func TestPackagesOfTwoEcosystems(t *testing.T) {
 			runs(crane, "liba", "1.0")+`,`+runs(plain, "libz", "1.0.0")+`,`+runs(wren, "libz", "1.0.0")+`]}}`)
 	row := func(id, ecosystem string) string {
 		return `{"deployment_id":"d1","advisory_id":"` + id + `",` + in(ecosystem, "libz") +
-			`,"version":"1.0.0","via":["libz"],"opened_day":0,"fix_by":90,"exploited":false,"overdue":false}`
+			`,"version":"1.0.0","via":["libz"],"opened_day":0,"fix_by":90,"exploited":false,"overdue":false,"accepted_until":null}`
 	}
 	s.want(s.get("/exposures", "O"), 200, `{"exposures":[`+row("P", plain)+`,`+row("W", wren)+`],"has_more":false}`)
 	s.want(s.get("/exposures?ecosystem=wren", "T1"), 200, `{"exposures":[`+row("W", wren)+`],"has_more":false}`)
@@ -97,7 +97,7 @@ func TestOneVersionWrittenTwoWays(t *testing.T) {
 	s.scan("d1", 1, `[`+runs(heron, "libz", "2.0")+`]`)
 	s.scan("d1", 5, `[`+runs(heron, "libz", "2.0.0")+`]`)
 	s.want(s.get("/exposures", "O"), 200, `{"exposures":[{"deployment_id":"d1","advisory_id":"A",`+in(heron, "libz")+
-		`,"version":"2.0.0","via":["libz"],"opened_day":1,"fix_by":31,"exploited":false,"overdue":false}],"has_more":false}`)
+		`,"version":"2.0.0","via":["libz"],"opened_day":1,"fix_by":31,"exploited":false,"overdue":false,"accepted_until":null}],"has_more":false}`)
 	// The yank and the plan name the release as it was released.
 	s.releaseIn(heron, "libz", 5, "2.1", "2.2.0")
 	s.want(s.post("/yanks", "F", `{`+in(heron, "libz")+`,"version":"2.1.0","day":6}`), 200, `{"yank":{`+in(heron, "libz")+`,"version":"2.1","day":6}}`)
@@ -223,8 +223,8 @@ func TestImportFromStage1(t *testing.T) {
 			}
 		}
 		s.want(s.get("/exposures", "O"), 200, `{"exposures":[
-			{"deployment_id":"d1","advisory_id":"A","ecosystem":"plain","package":"libz","version":"1.1.0","via":["libz"],"opened_day":1,"fix_by":31,"exploited":true,"overdue":false},
-			{"deployment_id":"d3","advisory_id":"A","ecosystem":"plain","package":"libz","version":"1.0.0","via":["libz"],"opened_day":2,"fix_by":32,"exploited":true,"overdue":false}],"has_more":false}`)
+			{"deployment_id":"d1","advisory_id":"A","ecosystem":"plain","package":"libz","version":"1.1.0","via":["libz"],"opened_day":1,"fix_by":31,"exploited":true,"overdue":false,"accepted_until":null},
+			{"deployment_id":"d3","advisory_id":"A","ecosystem":"plain","package":"libz","version":"1.0.0","via":["libz"],"opened_day":2,"fix_by":32,"exploited":true,"overdue":false,"accepted_until":null}],"has_more":false}`)
 		s.want(s.get("/deployments/d1", "N1"), 200, `{"deployment":{"deployment_id":"d1","team_id":"t1","criticality":4,"windows":[0],
 			"packages":[{"ecosystem":"plain","package":"libz","version":"1.1.0"}],"last_scan_day":3}}`)
 		s.want(s.get("/exposures?as_of=4", "O"), 200, s.get("/exposures", "O").raw)
@@ -251,7 +251,7 @@ func TestImportFromStage1(t *testing.T) {
 	for _, altered := range []string{
 		strings.Replace(string(document), stage1Format, exportFormat, 1),
 		strings.Replace(again, exportFormat, stage1Format, 1),
-		strings.Replace(string(document), stage1Format, "exposure-journal-4", 1),
+		strings.Replace(string(document), stage1Format, "exposure-journal-5", 1),
 		strings.Replace(string(document), "H4sI", "H4sJ", 1),
 	} {
 		b.want(b.do("POST", "/_test/import", "", "", altered), 422, "validation_failed")

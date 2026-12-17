@@ -1,0 +1,1546 @@
+[
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "q-1",
+  "Body": "{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\",\"day\":0}",
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\",\"requires\":[],\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "q-2",
+  "Body": "{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\",\"day\":0}",
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\",\"requires\":[],\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "q-3",
+  "Body": "{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\",\"day\":0}",
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\",\"requires\":[],\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "q-4",
+  "Body": "{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\",\"day\":0}",
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\",\"requires\":[],\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "q-5",
+  "Body": "{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\",\"day\":0}",
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\",\"requires\":[],\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "q-6",
+  "Body": "{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\",\"day\":0}",
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\",\"requires\":[],\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "q-7",
+  "Body": "{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\",\"day\":0}",
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\",\"requires\":[],\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "q-8",
+  "Body": "{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\",\"day\":0}",
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\",\"requires\":[],\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "q-9",
+  "Body": "{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\",\"day\":0}",
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\",\"requires\":[],\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "q-10",
+  "Body": "{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\",\"day\":0}",
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\",\"requires\":[],\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "q-11",
+  "Body": "{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\",\"day\":0}",
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\",\"requires\":[],\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "q-12",
+  "Body": "{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\",\"day\":0}",
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\",\"requires\":[],\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/releases",
+  "Token": "F",
+  "Key": "q-13",
+  "Body": "{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\",\"day\":0,\"requires\":[{\"package\":\"p0\",\"range\":{\"introduced\":null,\"fixed\":null}}]}",
+  "Response": "{\"release\":{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\",\"requires\":[{\"package\":\"p0\",\"range\":{\"introduced\":null,\"fixed\":null}}],\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/freezes",
+  "Token": "O",
+  "Key": "q-14",
+  "Body": "{\"deployment_id\":\"d3\",\"from\":0,\"until\":2,\"day\":0}",
+  "Response": "{\"freeze\":{\"deployment_id\":\"d3\",\"from\":0,\"until\":2,\"day\":0}}",
+  "Status": 201
+ },
+ {
+  "Path": "/advisories",
+  "Token": "F",
+  "Key": "q-15",
+  "Body": "{\"advisory_id\":\"A0\",\"ecosystem\":\"heron\",\"package\":\"p0\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":67,\"likelihood\":50,\"day\":0}",
+  "Response": "{\"advisory\":{\"advisory_id\":\"A0\",\"ecosystem\":\"heron\",\"package\":\"p0\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":67,\"likelihood\":50,\"published_day\":0,\"exploited_day\":null}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-16",
+  "Body": "{\"day\":0,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":5,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"}],\"last_scan_day\":0}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-17",
+  "Body": "{\"day\":0,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"}],\"last_scan_day\":0}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/changes",
+  "Token": "O",
+  "Key": "q-18",
+  "Body": "{\"day\":0,\"criticality\":4}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":4,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"}],\"last_scan_day\":0}}",
+  "Status": 200
+ },
+ {
+  "Path": "/advisories",
+  "Token": "F",
+  "Key": "q-19",
+  "Body": "{\"advisory_id\":\"A1\",\"ecosystem\":\"heron\",\"package\":\"p2\",\"ranges\":[{\"introduced\":null,\"fixed\":\"1.0\"}],\"severity\":77,\"likelihood\":50,\"day\":0}",
+  "Response": "{\"advisory\":{\"advisory_id\":\"A1\",\"ecosystem\":\"heron\",\"package\":\"p2\",\"ranges\":[{\"introduced\":null,\"fixed\":\"1.0\"}],\"severity\":77,\"likelihood\":50,\"published_day\":0,\"exploited_day\":null}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d3/changes",
+  "Token": "O",
+  "Key": "q-20",
+  "Body": "{\"day\":1,\"criticality\":4}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[],\"last_scan_day\":null}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-21",
+  "Body": "{\"day\":1,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}],\"last_scan_day\":1}}",
+  "Status": 200
+ },
+ {
+  "Path": "/advisories",
+  "Token": "F",
+  "Key": "q-22",
+  "Body": "{\"advisory_id\":\"A2\",\"ecosystem\":\"heron\",\"package\":\"p2\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":86,\"likelihood\":50,\"day\":1}",
+  "Response": "{\"advisory\":{\"advisory_id\":\"A2\",\"ecosystem\":\"heron\",\"package\":\"p2\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":86,\"likelihood\":50,\"published_day\":1,\"exploited_day\":null}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-23",
+  "Body": "{\"day\":1,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":4,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"}],\"last_scan_day\":1}}",
+  "Status": 200
+ },
+ {
+  "Path": "/advisories",
+  "Token": "F",
+  "Key": "q-24",
+  "Body": "{\"advisory_id\":\"A3\",\"ecosystem\":\"heron\",\"package\":\"p0\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":77,\"likelihood\":50,\"day\":1}",
+  "Response": "{\"advisory\":{\"advisory_id\":\"A3\",\"ecosystem\":\"heron\",\"package\":\"p0\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":77,\"likelihood\":50,\"published_day\":1,\"exploited_day\":null}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-25",
+  "Body": "{\"day\":1,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}],\"last_scan_day\":1}}",
+  "Status": 200
+ },
+ {
+  "Path": "/advisories",
+  "Token": "F",
+  "Key": "q-26",
+  "Body": "{\"advisory_id\":\"A4\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":83,\"likelihood\":50,\"day\":2}",
+  "Response": "{\"advisory\":{\"advisory_id\":\"A4\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":83,\"likelihood\":50,\"published_day\":2,\"exploited_day\":null}}",
+  "Status": 201
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-27",
+  "Body": "{\"day\":2,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":2,\"slots\":2,\"upgrades\":[]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-28",
+  "Body": "{\"day\":2,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":4,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":2}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-29",
+  "Body": "{\"day\":2,\"slots\":2}",
+  "Response": "{\"error\":{\"code\":\"already_planned\",\"message\":\"day 2 already has a plan\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/advisories",
+  "Token": "F",
+  "Key": "q-30",
+  "Body": "{\"advisory_id\":\"A5\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":73,\"likelihood\":50,\"day\":2}",
+  "Response": "{\"advisory\":{\"advisory_id\":\"A5\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":73,\"likelihood\":50,\"published_day\":2,\"exploited_day\":null}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-31",
+  "Body": "{\"day\":2,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":2}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-32",
+  "Body": "{\"day\":3,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":3,\"slots\":2,\"upgrades\":[{\"deployment_id\":\"d2\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"deployment_id\":\"d2\",\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"}]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-33",
+  "Body": "{\"day\":3,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":4,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"}],\"last_scan_day\":3}}",
+  "Status": 200
+ },
+ {
+  "Path": "/advisories/A2/exploited",
+  "Token": "F",
+  "Key": "q-34",
+  "Body": "{\"day\":3}",
+  "Response": "{\"advisory\":{\"advisory_id\":\"A2\",\"ecosystem\":\"heron\",\"package\":\"p2\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":86,\"likelihood\":50,\"published_day\":1,\"exploited_day\":3}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-35",
+  "Body": "{\"day\":3,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}],\"last_scan_day\":3}}",
+  "Status": 200
+ },
+ {
+  "Path": "/freezes",
+  "Token": "O",
+  "Key": "q-36",
+  "Body": "{\"deployment_id\":\"d2\",\"from\":3,\"until\":5,\"day\":3}",
+  "Response": "{\"freeze\":{\"deployment_id\":\"d2\",\"from\":3,\"until\":5,\"day\":3}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-37",
+  "Body": "{\"day\":3,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":3}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-38",
+  "Body": "{\"day\":4,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":4}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-39",
+  "Body": "{\"day\":4,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":4,\"slots\":2,\"upgrades\":[{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"}]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-40",
+  "Body": "{\"day\":4,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":4,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":4}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-41",
+  "Body": "{\"day\":4,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"}],\"last_scan_day\":4}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-42",
+  "Body": "{\"day\":4,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":4}}",
+  "Status": 200
+ },
+ {
+  "Path": "/freezes",
+  "Token": "O",
+  "Key": "q-43",
+  "Body": "{\"deployment_id\":\"d1\",\"from\":4,\"until\":6,\"day\":4}",
+  "Response": "{\"freeze\":{\"deployment_id\":\"d1\",\"from\":4,\"until\":6,\"day\":4}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d3/changes",
+  "Token": "O",
+  "Key": "q-44",
+  "Body": "{\"day\":5,\"criticality\":4}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":4}}",
+  "Status": 200
+ },
+ {
+  "Path": "/advisories/A1/exploited",
+  "Token": "F",
+  "Key": "q-45",
+  "Body": "{\"day\":5}",
+  "Response": "{\"advisory\":{\"advisory_id\":\"A1\",\"ecosystem\":\"heron\",\"package\":\"p2\",\"ranges\":[{\"introduced\":null,\"fixed\":\"1.0\"}],\"severity\":77,\"likelihood\":50,\"published_day\":0,\"exploited_day\":5}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-46",
+  "Body": "{\"day\":5,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}],\"last_scan_day\":5}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-47",
+  "Body": "{\"day\":5,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":4,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":5}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-48",
+  "Body": "{\"day\":5,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":5,\"slots\":2,\"upgrades\":[{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"}]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/advisories/A2/exploited",
+  "Token": "F",
+  "Key": "q-49",
+  "Body": "{\"day\":5}",
+  "Response": "{\"error\":{\"code\":\"already_exploited\",\"message\":\"advisory A2 is already flagged\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-50",
+  "Body": "{\"day\":6,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}],\"last_scan_day\":6}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-51",
+  "Body": "{\"day\":6,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":6,\"slots\":2,\"upgrades\":[]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d3/changes",
+  "Token": "O",
+  "Key": "q-52",
+  "Body": "{\"day\":6,\"criticality\":1}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}],\"last_scan_day\":6}}",
+  "Status": 200
+ },
+ {
+  "Path": "/freezes",
+  "Token": "O",
+  "Key": "q-53",
+  "Body": "{\"deployment_id\":\"d3\",\"from\":6,\"until\":8,\"day\":6}",
+  "Response": "{\"freeze\":{\"deployment_id\":\"d3\",\"from\":6,\"until\":8,\"day\":6}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d3/changes",
+  "Token": "O",
+  "Key": "q-54",
+  "Body": "{\"day\":6,\"criticality\":4}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}],\"last_scan_day\":6}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-55",
+  "Body": "{\"day\":6,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}],\"last_scan_day\":6}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-56",
+  "Body": "{\"day\":7,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":7}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-57",
+  "Body": "{\"day\":7,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":7}}",
+  "Status": 200
+ },
+ {
+  "Path": "/advisories/A4/exploited",
+  "Token": "F",
+  "Key": "q-58",
+  "Body": "{\"day\":7}",
+  "Response": "{\"advisory\":{\"advisory_id\":\"A4\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":83,\"likelihood\":50,\"published_day\":2,\"exploited_day\":7}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-59",
+  "Body": "{\"day\":7,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":4,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"}],\"last_scan_day\":7}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/changes",
+  "Token": "O",
+  "Key": "q-60",
+  "Body": "{\"day\":7,\"criticality\":3}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"}],\"last_scan_day\":7}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/changes",
+  "Token": "O",
+  "Key": "q-61",
+  "Body": "{\"day\":7,\"criticality\":4}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":7}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-62",
+  "Body": "{\"day\":8,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}],\"last_scan_day\":8}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-63",
+  "Body": "{\"day\":8,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":8}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-64",
+  "Body": "{\"day\":8,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":8}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-65",
+  "Body": "{\"day\":8,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":8,\"slots\":2,\"upgrades\":[]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-66",
+  "Body": "{\"day\":8,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":8}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-67",
+  "Body": "{\"day\":8,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"}],\"last_scan_day\":8}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-68",
+  "Body": "{\"day\":9,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":9}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-69",
+  "Body": "{\"day\":9,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"}],\"last_scan_day\":9}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-70",
+  "Body": "{\"day\":9,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}],\"last_scan_day\":9}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-71",
+  "Body": "{\"day\":9,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":9}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-72",
+  "Body": "{\"day\":9,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}],\"last_scan_day\":9}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-73",
+  "Body": "{\"day\":9,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"}],\"last_scan_day\":9}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-74",
+  "Body": "{\"day\":10,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}],\"last_scan_day\":10}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-75",
+  "Body": "{\"day\":10,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":10,\"slots\":2,\"upgrades\":[{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"}]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-76",
+  "Body": "{\"day\":10,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}],\"last_scan_day\":10}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-77",
+  "Body": "{\"day\":10,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}],\"last_scan_day\":10}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-78",
+  "Body": "{\"day\":10,\"slots\":2}",
+  "Response": "{\"error\":{\"code\":\"already_planned\",\"message\":\"day 10 already has a plan\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-79",
+  "Body": "{\"day\":10,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":10}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-80",
+  "Body": "{\"day\":11,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":11,\"slots\":2,\"upgrades\":[{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"}]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-81",
+  "Body": "{\"day\":11,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"}],\"last_scan_day\":11}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/changes",
+  "Token": "O",
+  "Key": "q-82",
+  "Body": "{\"day\":11,\"criticality\":4}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}],\"last_scan_day\":10}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/changes",
+  "Token": "O",
+  "Key": "q-83",
+  "Body": "{\"day\":11,\"criticality\":5}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":5,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}],\"last_scan_day\":10}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-84",
+  "Body": "{\"day\":11,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"}],\"last_scan_day\":11}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-85",
+  "Body": "{\"day\":11,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":5,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"}],\"last_scan_day\":11}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-86",
+  "Body": "{\"day\":12,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":4,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":12}}",
+  "Status": 200
+ },
+ {
+  "Path": "/freezes",
+  "Token": "O",
+  "Key": "q-87",
+  "Body": "{\"deployment_id\":\"d1\",\"from\":12,\"until\":14,\"day\":12}",
+  "Response": "{\"freeze\":{\"deployment_id\":\"d1\",\"from\":12,\"until\":14,\"day\":12}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d3/changes",
+  "Token": "O",
+  "Key": "q-88",
+  "Body": "{\"day\":12,\"criticality\":3}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"}],\"last_scan_day\":11}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/changes",
+  "Token": "O",
+  "Key": "q-89",
+  "Body": "{\"day\":12,\"criticality\":3}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":12}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-90",
+  "Body": "{\"day\":12,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"}],\"last_scan_day\":12}}",
+  "Status": 200
+ },
+ {
+  "Path": "/advisories/A3/exploited",
+  "Token": "F",
+  "Key": "q-91",
+  "Body": "{\"day\":12}",
+  "Response": "{\"advisory\":{\"advisory_id\":\"A3\",\"ecosystem\":\"heron\",\"package\":\"p0\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":77,\"likelihood\":50,\"published_day\":1,\"exploited_day\":12}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-92",
+  "Body": "{\"day\":13,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":13,\"slots\":2,\"upgrades\":[{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"}]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-93",
+  "Body": "{\"day\":13,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}],\"last_scan_day\":13}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-94",
+  "Body": "{\"day\":13,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"}],\"last_scan_day\":13}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-95",
+  "Body": "{\"day\":13,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}],\"last_scan_day\":13}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-96",
+  "Body": "{\"day\":13,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"}],\"last_scan_day\":13}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-97",
+  "Body": "{\"day\":13,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"}],\"last_scan_day\":13}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-98",
+  "Body": "{\"day\":14,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":14,\"slots\":2,\"upgrades\":[{\"deployment_id\":\"d2\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"deployment_id\":\"d2\",\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"}]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/advisories/A5/exploited",
+  "Token": "F",
+  "Key": "q-99",
+  "Body": "{\"day\":14}",
+  "Response": "{\"advisory\":{\"advisory_id\":\"A5\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":73,\"likelihood\":50,\"published_day\":2,\"exploited_day\":14}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-100",
+  "Body": "{\"day\":14,\"slots\":2}",
+  "Response": "{\"error\":{\"code\":\"already_planned\",\"message\":\"day 14 already has a plan\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-101",
+  "Body": "{\"day\":14,\"slots\":2}",
+  "Response": "{\"error\":{\"code\":\"already_planned\",\"message\":\"day 14 already has a plan\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-102",
+  "Body": "{\"day\":14,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}],\"last_scan_day\":14}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-103",
+  "Body": "{\"day\":14,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}],\"last_scan_day\":14}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-104",
+  "Body": "{\"day\":15,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"}],\"last_scan_day\":15}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-105",
+  "Body": "{\"day\":15,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}],\"last_scan_day\":15}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-106",
+  "Body": "{\"day\":15,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"}],\"last_scan_day\":15}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-107",
+  "Body": "{\"day\":15,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":15}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-108",
+  "Body": "{\"day\":15,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":3,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"}],\"last_scan_day\":15}}",
+  "Status": 200
+ },
+ {
+  "Path": "/freezes",
+  "Token": "O",
+  "Key": "q-109",
+  "Body": "{\"deployment_id\":\"d1\",\"from\":15,\"until\":17,\"day\":15}",
+  "Response": "{\"freeze\":{\"deployment_id\":\"d1\",\"from\":15,\"until\":17,\"day\":15}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-110",
+  "Body": "{\"day\":16,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":16}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/changes",
+  "Token": "O",
+  "Key": "q-111",
+  "Body": "{\"day\":16,\"criticality\":1}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"}],\"last_scan_day\":15}}",
+  "Status": 200
+ },
+ {
+  "Path": "/freezes",
+  "Token": "O",
+  "Key": "q-112",
+  "Body": "{\"deployment_id\":\"d3\",\"from\":16,\"until\":18,\"day\":16}",
+  "Response": "{\"freeze\":{\"deployment_id\":\"d3\",\"from\":16,\"until\":18,\"day\":16}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-113",
+  "Body": "{\"day\":16,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}],\"last_scan_day\":16}}",
+  "Status": 200
+ },
+ {
+  "Path": "/freezes",
+  "Token": "O",
+  "Key": "q-114",
+  "Body": "{\"deployment_id\":\"d3\",\"from\":16,\"until\":18,\"day\":16}",
+  "Response": "{\"freeze\":{\"deployment_id\":\"d3\",\"from\":16,\"until\":18,\"day\":16}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d1/changes",
+  "Token": "O",
+  "Key": "q-115",
+  "Body": "{\"day\":16,\"criticality\":2}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}],\"last_scan_day\":14}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-116",
+  "Body": "{\"day\":17,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":17}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-117",
+  "Body": "{\"day\":17,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":17}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-118",
+  "Body": "{\"day\":17,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":17}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-119",
+  "Body": "{\"day\":17,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}],\"last_scan_day\":17}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-120",
+  "Body": "{\"day\":17,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":17}}",
+  "Status": 200
+ },
+ {
+  "Path": "/freezes",
+  "Token": "O",
+  "Key": "q-121",
+  "Body": "{\"deployment_id\":\"d1\",\"from\":17,\"until\":19,\"day\":17}",
+  "Response": "{\"freeze\":{\"deployment_id\":\"d1\",\"from\":17,\"until\":19,\"day\":17}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-122",
+  "Body": "{\"day\":18,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":18}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-123",
+  "Body": "{\"day\":18,\"packages\":[]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[],\"last_scan_day\":18}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-124",
+  "Body": "{\"day\":18,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":18,\"slots\":2,\"upgrades\":[]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/advisories/A5/exploited",
+  "Token": "F",
+  "Key": "q-125",
+  "Body": "{\"day\":18}",
+  "Response": "{\"error\":{\"code\":\"already_exploited\",\"message\":\"advisory A5 is already flagged\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/freezes",
+  "Token": "O",
+  "Key": "q-126",
+  "Body": "{\"deployment_id\":\"d2\",\"from\":18,\"until\":20,\"day\":18}",
+  "Response": "{\"freeze\":{\"deployment_id\":\"d2\",\"from\":18,\"until\":20,\"day\":18}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-127",
+  "Body": "{\"day\":18,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"}],\"last_scan_day\":18}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-128",
+  "Body": "{\"day\":19,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}],\"last_scan_day\":19}}",
+  "Status": 200
+ },
+ {
+  "Path": "/advisories/A1/exploited",
+  "Token": "F",
+  "Key": "q-129",
+  "Body": "{\"day\":19}",
+  "Response": "{\"error\":{\"code\":\"already_exploited\",\"message\":\"advisory A1 is already flagged\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-130",
+  "Body": "{\"day\":19,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":19}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-131",
+  "Body": "{\"day\":19,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"}],\"last_scan_day\":19}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/changes",
+  "Token": "O",
+  "Key": "q-132",
+  "Body": "{\"day\":19,\"criticality\":1}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":19}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-133",
+  "Body": "{\"day\":19,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"}],\"last_scan_day\":19}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-134",
+  "Body": "{\"day\":20,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":20}}",
+  "Status": 200
+ },
+ {
+  "Path": "/advisories/A4/exploited",
+  "Token": "F",
+  "Key": "q-135",
+  "Body": "{\"day\":20}",
+  "Response": "{\"error\":{\"code\":\"already_exploited\",\"message\":\"advisory A4 is already flagged\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-136",
+  "Body": "{\"day\":20,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":20,\"slots\":2,\"upgrades\":[{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"}]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-137",
+  "Body": "{\"day\":20,\"slots\":2}",
+  "Response": "{\"error\":{\"code\":\"already_planned\",\"message\":\"day 20 already has a plan\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/advisories/A1/exploited",
+  "Token": "F",
+  "Key": "q-138",
+  "Body": "{\"day\":20}",
+  "Response": "{\"error\":{\"code\":\"already_exploited\",\"message\":\"advisory A1 is already flagged\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-139",
+  "Body": "{\"day\":20,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"}],\"last_scan_day\":20}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-140",
+  "Body": "{\"day\":21,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}],\"last_scan_day\":21}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-141",
+  "Body": "{\"day\":21,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":21}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-142",
+  "Body": "{\"day\":21,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"}],\"last_scan_day\":21}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-143",
+  "Body": "{\"day\":21,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}],\"last_scan_day\":21}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/changes",
+  "Token": "O",
+  "Key": "q-144",
+  "Body": "{\"day\":21,\"criticality\":4}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":4,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}],\"last_scan_day\":21}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-145",
+  "Body": "{\"day\":21,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":21}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-146",
+  "Body": "{\"day\":22,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":4,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"}],\"last_scan_day\":22}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-147",
+  "Body": "{\"day\":22,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":4,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":22}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-148",
+  "Body": "{\"day\":22,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":22,\"slots\":2,\"upgrades\":[{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"}]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-149",
+  "Body": "{\"day\":22,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}],\"last_scan_day\":22}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-150",
+  "Body": "{\"day\":22,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2\"}],\"last_scan_day\":22}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-151",
+  "Body": "{\"day\":22,\"slots\":2}",
+  "Response": "{\"error\":{\"code\":\"already_planned\",\"message\":\"day 22 already has a plan\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-152",
+  "Body": "{\"day\":23,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}],\"last_scan_day\":23}}",
+  "Status": 200
+ },
+ {
+  "Path": "/freezes",
+  "Token": "O",
+  "Key": "q-153",
+  "Body": "{\"deployment_id\":\"d3\",\"from\":23,\"until\":25,\"day\":23}",
+  "Response": "{\"freeze\":{\"deployment_id\":\"d3\",\"from\":23,\"until\":25,\"day\":23}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-154",
+  "Body": "{\"day\":23,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":4,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"}],\"last_scan_day\":23}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-155",
+  "Body": "{\"day\":23,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":4,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":23}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-156",
+  "Body": "{\"day\":23,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":23}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/changes",
+  "Token": "O",
+  "Key": "q-157",
+  "Body": "{\"day\":23,\"criticality\":3}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":23}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-158",
+  "Body": "{\"day\":24,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"}],\"last_scan_day\":24}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-159",
+  "Body": "{\"day\":24,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":24}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-160",
+  "Body": "{\"day\":24,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":24}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-161",
+  "Body": "{\"day\":24,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"}],\"last_scan_day\":24}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-162",
+  "Body": "{\"day\":24,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}],\"last_scan_day\":24}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-163",
+  "Body": "{\"day\":24,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":1,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}],\"last_scan_day\":24}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-164",
+  "Body": "{\"day\":25,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":25,\"slots\":2,\"upgrades\":[]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-165",
+  "Body": "{\"day\":25,\"slots\":2}",
+  "Response": "{\"error\":{\"code\":\"already_planned\",\"message\":\"day 25 already has a plan\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-166",
+  "Body": "{\"day\":25,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":25}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-167",
+  "Body": "{\"day\":25,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"}],\"last_scan_day\":25}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-168",
+  "Body": "{\"day\":25,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"}],\"last_scan_day\":25}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-169",
+  "Body": "{\"day\":25,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"}],\"last_scan_day\":25}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-170",
+  "Body": "{\"day\":26,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":26}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/changes",
+  "Token": "O",
+  "Key": "q-171",
+  "Body": "{\"day\":26,\"criticality\":5}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":5,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}],\"last_scan_day\":24}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-172",
+  "Body": "{\"day\":26,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0.0\"}],\"last_scan_day\":26}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-173",
+  "Body": "{\"day\":26,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"}],\"last_scan_day\":26}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-174",
+  "Body": "{\"day\":26,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":26}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-175",
+  "Body": "{\"day\":26,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1\"}],\"last_scan_day\":26}}",
+  "Status": 200
+ },
+ {
+  "Path": "/advisories/A1/exploited",
+  "Token": "F",
+  "Key": "q-176",
+  "Body": "{\"day\":27}",
+  "Response": "{\"error\":{\"code\":\"already_exploited\",\"message\":\"advisory A1 is already flagged\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/deployments/d3/changes",
+  "Token": "O",
+  "Key": "q-177",
+  "Body": "{\"day\":27,\"criticality\":5}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":5,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}],\"last_scan_day\":24}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-178",
+  "Body": "{\"day\":27,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":5,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":27}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-179",
+  "Body": "{\"day\":27,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":5,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":27}}",
+  "Status": 200
+ },
+ {
+  "Path": "/freezes",
+  "Token": "O",
+  "Key": "q-180",
+  "Body": "{\"deployment_id\":\"d1\",\"from\":27,\"until\":29,\"day\":27}",
+  "Response": "{\"freeze\":{\"deployment_id\":\"d1\",\"from\":27,\"until\":29,\"day\":27}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-181",
+  "Body": "{\"day\":27,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3.0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}],\"last_scan_day\":27}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-182",
+  "Body": "{\"day\":28,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":5,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}],\"last_scan_day\":28}}",
+  "Status": 200
+ },
+ {
+  "Path": "/advisories/A0/exploited",
+  "Token": "F",
+  "Key": "q-183",
+  "Body": "{\"day\":28}",
+  "Response": "{\"advisory\":{\"advisory_id\":\"A0\",\"ecosystem\":\"heron\",\"package\":\"p0\",\"ranges\":[{\"introduced\":null,\"fixed\":\"2.0\"}],\"severity\":67,\"likelihood\":50,\"published_day\":0,\"exploited_day\":28}}",
+  "Status": 200
+ },
+ {
+  "Path": "/freezes",
+  "Token": "O",
+  "Key": "q-184",
+  "Body": "{\"deployment_id\":\"d2\",\"from\":28,\"until\":30,\"day\":28}",
+  "Response": "{\"freeze\":{\"deployment_id\":\"d2\",\"from\":28,\"until\":30,\"day\":28}}",
+  "Status": 201
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-185",
+  "Body": "{\"day\":28,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"3.0\"}],\"last_scan_day\":28}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-186",
+  "Body": "{\"day\":28,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"0\"}],\"last_scan_day\":28}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d1/scans",
+  "Token": "S",
+  "Key": "q-187",
+  "Body": "{\"day\":28,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d1\",\"team_id\":\"t1\",\"criticality\":2,\"windows\":[0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":28}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-188",
+  "Body": "{\"day\":29,\"slots\":2}",
+  "Response": "{\"plan\":{\"day\":29,\"slots\":2,\"upgrades\":[{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p1\",\"version\":\"3\"},{\"deployment_id\":\"d3\",\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"3\"}]}}",
+  "Status": 201
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-189",
+  "Body": "{\"day\":29,\"slots\":2}",
+  "Response": "{\"error\":{\"code\":\"already_planned\",\"message\":\"day 29 already has a plan\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/advisories/A0/exploited",
+  "Token": "F",
+  "Key": "q-190",
+  "Body": "{\"day\":29}",
+  "Response": "{\"error\":{\"code\":\"already_exploited\",\"message\":\"advisory A0 is already flagged\"}}",
+  "Status": 409
+ },
+ {
+  "Path": "/deployments/d3/scans",
+  "Token": "S",
+  "Key": "q-191",
+  "Body": "{\"day\":29,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d3\",\"team_id\":\"t1\",\"criticality\":5,\"windows\":[0,1,2,3,4,5,6],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"1.0\"},{\"ecosystem\":\"heron\",\"package\":\"top\",\"version\":\"1\"}],\"last_scan_day\":29}}",
+  "Status": 200
+ },
+ {
+  "Path": "/deployments/d2/scans",
+  "Token": "S",
+  "Key": "q-192",
+  "Body": "{\"day\":29,\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}]}",
+  "Response": "{\"deployment\":{\"deployment_id\":\"d2\",\"team_id\":\"t2\",\"criticality\":3,\"windows\":[3,0],\"packages\":[{\"ecosystem\":\"heron\",\"package\":\"p0\",\"version\":\"2.0\"},{\"ecosystem\":\"heron\",\"package\":\"p2\",\"version\":\"2.0\"}],\"last_scan_day\":29}}",
+  "Status": 200
+ },
+ {
+  "Path": "/plans",
+  "Token": "O",
+  "Key": "q-193",
+  "Body": "{\"day\":29,\"slots\":2}",
+  "Response": "{\"error\":{\"code\":\"already_planned\",\"message\":\"day 29 already has a plan\"}}",
+  "Status": 409
+ }
+]

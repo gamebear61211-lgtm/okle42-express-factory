@@ -44,6 +44,9 @@ type request interface {
 	apply(s *state)
 }
 
+// resolver is a request that can only be validated in full with the state.
+type resolver interface{ resolve(s *state) error }
+
 // endpoint is one POST endpoint of §12, for the ids of one path.
 type endpoint struct {
 	allows func(caller string) bool
@@ -73,16 +76,25 @@ func findEndpoint(path string) (endpoint, bool) {
 			return endpoint{only(feed), nil, parseAdvisory}, true
 		case "tokens":
 			return endpoint{only(ops), nil, parseToken}, true
+		case "acceptances":
+			return endpoint{opsOrTeam, nil, parseAcceptance}, true
 		case "plans":
 			return endpoint{only(ops), nil, parsePlan}, true
 		}
 	case 3:
 		id := part[1]
+		advisoryKnown := func(s *state) bool { return s.advisories[id] != nil }
 		deploymentKnown := func(s *state) bool { return s.deployments[id] != nil }
 		switch part[0] + "/" + part[2] {
 		case "advisories/exploited":
-			return endpoint{only(feed), func(s *state) bool { return s.advisories[id] != nil },
+			return endpoint{only(feed), advisoryKnown,
 				func(o *object) request { return parseExploited(o, id) }}, true
+		case "advisories/amendments":
+			return endpoint{only(feed), advisoryKnown,
+				func(o *object) request { return parseAmendment(o, id) }}, true
+		case "advisories/withdrawal":
+			return endpoint{only(feed), advisoryKnown,
+				func(o *object) request { return parseWithdrawal(o, id) }}, true
 		case "deployments/scans":
 			return endpoint{only(scanner), deploymentKnown,
 				func(o *object) request { return parseScan(o, id) }}, true
@@ -268,7 +280,7 @@ func parseAdvisory(o *object) request {
 	r := &advisoryRequest{
 		AdvisoryID: o.id("advisory_id"),
 		packageRef: o.packageRef(),
-		Severity:   o.integer("severity", 0, 100),
+		Severity:   o.severity(),
 		Likelihood: o.integer("likelihood", 0, 1000),
 		Day:        o.day(),
 	}
@@ -276,10 +288,16 @@ func parseAdvisory(o *object) request {
 	o.objects("ranges", func(item *object) {
 		r.Ranges = append(r.Ranges, item.versionRange(ecosystem))
 	})
-	if len(r.Ranges) < 1 || len(r.Ranges) > 10 {
+	o.checkRanges(len(r.Ranges))
+	return r
+}
+
+func (o *object) severity() int64 { return o.integer("severity", 0, 100) }
+
+func (o *object) checkRanges(n int) {
+	if n < 1 || n > 10 {
 		o.fail("ranges must hold 1 to 10 ranges")
 	}
-	return r
 }
 
 func (r *advisoryRequest) advisory() *advisory {
@@ -302,23 +320,201 @@ func (r *advisoryRequest) apply(s *state) { s.addAdvisory(r.advisory()) }
 
 type exploitedRequest struct {
 	advisoryID string
-	Day        int64 `json:"day"`
+	Day        int64  `json:"day"`
+	Since      *int64 `json:"since,omitempty"`
 }
 
-func parseExploited(o *object, id string) request { return &exploitedRequest{id, o.day()} }
+func parseExploited(o *object, id string) request {
+	r := &exploitedRequest{advisoryID: id, Day: o.day()}
+	if o.has("since") {
+		since := o.integer("since", 0, r.Day)
+		r.Since = &since
+	}
+	return r
+}
+
+// since is the day from which the advisory has been exploited.
+func (r *exploitedRequest) since() int64 {
+	if r.Since != nil {
+		return *r.Since
+	}
+	return r.Day
+}
 
 func (r *exploitedRequest) day() int64 { return r.Day }
 
 func (r *exploitedRequest) prepare(s *state, _ string) (int, any, *refusal) {
-	a := *s.advisories[r.advisoryID]
+	a, failed := s.standing(r.advisoryID)
+	if failed != nil {
+		return 0, nil, failed
+	}
 	if a.ExploitedDay != nil {
 		return 0, nil, refuse(http.StatusConflict, "already_exploited", "advisory %s is already flagged", a.ID)
 	}
-	a.ExploitedDay = &r.Day
+	if r.since() < a.PublishedDay {
+		return 0, nil, refuse(http.StatusConflict, "before_publication", "advisory %s was published on day %d", a.ID, a.PublishedDay)
+	}
+	since := r.since()
+	a.ExploitedDay = &since
 	return http.StatusOK, map[string]any{"advisory": a}, nil
 }
 
-func (r *exploitedRequest) apply(s *state) { s.advisories[r.advisoryID].ExploitedDay = &r.Day }
+func (r *exploitedRequest) apply(s *state) {
+	a, since := s.advisories[r.advisoryID], r.since()
+	a.ExploitedDay, a.flaggedOn = &since, r.Day
+}
+
+// standing returns a copy of an advisory that is not withdrawn.
+func (s *state) standing(id string) (advisory, *refusal) {
+	a := *s.advisories[id]
+	if a.WithdrawnDay != nil {
+		return a, refuse(http.StatusConflict, "withdrawn", "advisory %s was withdrawn on day %d", id, *a.WithdrawnDay)
+	}
+	return a, nil
+}
+
+// --- POST /advisories/{advisory_id}/amendments
+
+type amendmentRequest struct {
+	advisoryID string
+	Day        int64 `json:"day"`
+	// Ranges is as it was sent: only the advisory says in which ecosystem.
+	Ranges   []rangeText `json:"ranges,omitempty"`
+	Severity *int64      `json:"severity,omitempty"`
+
+	ranges []versionRange // Ranges, once it is resolved
+}
+
+type rangeText struct {
+	Introduced *string `json:"introduced"`
+	Fixed      *string `json:"fixed"`
+}
+
+func parseAmendment(o *object, id string) request {
+	r := &amendmentRequest{advisoryID: id, Day: o.day()}
+	if o.has("ranges") {
+		o.objects("ranges", func(item *object) {
+			r.Ranges = append(r.Ranges, rangeText{item.optionalText("introduced"), item.optionalText("fixed")})
+		})
+		o.checkRanges(len(r.Ranges))
+	}
+	if o.has("severity") {
+		severity := o.severity()
+		r.Severity = &severity
+	}
+	if !o.has("ranges") && !o.has("severity") {
+		o.fail("an amendment names ranges, severity or both")
+	}
+	return r
+}
+
+// optionalText reads a string or null.
+func (o *object) optionalText(name string) *string {
+	v := o.take(name)
+	if v == nil {
+		return nil
+	}
+	s, ok := v.(string)
+	if !ok {
+		o.fail("%s is not valid", name)
+	}
+	return &s
+}
+
+func (r *amendmentRequest) resolve(s *state) error {
+	ecosystem := s.advisories[r.advisoryID].Ecosystem
+	for i, text := range r.Ranges {
+		// Read once more as the body of an advisory is, now with its ecosystem.
+		item := &object{fields: map[string]any{"introduced": nil, "fixed": nil}}
+		if text.Introduced != nil {
+			item.fields["introduced"] = *text.Introduced
+		}
+		if text.Fixed != nil {
+			item.fields["fixed"] = *text.Fixed
+		}
+		r.ranges = append(r.ranges, item.versionRange(ecosystem))
+		if err := item.done(); err != nil {
+			return fmt.Errorf("ranges[%d]: %w", i, err)
+		}
+	}
+	return nil
+}
+
+func (r *amendmentRequest) day() int64 { return r.Day }
+
+func (r *amendmentRequest) prepare(s *state, _ string) (int, any, *refusal) {
+	a, failed := s.standing(r.advisoryID)
+	if failed != nil {
+		return 0, nil, failed
+	}
+	a.amend(r.ranges, r.Severity, r.Day)
+	return http.StatusOK, map[string]any{"advisory": a}, nil
+}
+
+func (r *amendmentRequest) apply(s *state) {
+	s.amend(s.advisories[r.advisoryID], r.ranges, r.Severity, r.Day)
+}
+
+// --- POST /advisories/{advisory_id}/withdrawal
+
+type withdrawalRequest struct {
+	advisoryID string
+	Day        int64 `json:"day"`
+}
+
+func parseWithdrawal(o *object, id string) request { return &withdrawalRequest{id, o.day()} }
+
+func (r *withdrawalRequest) day() int64 { return r.Day }
+
+func (r *withdrawalRequest) prepare(s *state, _ string) (int, any, *refusal) {
+	a, failed := s.standing(r.advisoryID)
+	if failed != nil {
+		return 0, nil, failed
+	}
+	a.WithdrawnDay = &r.Day
+	return http.StatusOK, map[string]any{"advisory": a}, nil
+}
+
+func (r *withdrawalRequest) apply(s *state) { s.withdraw(s.advisories[r.advisoryID], r.Day) }
+
+// --- POST /acceptances
+
+type acceptanceRequest struct {
+	DeploymentID string `json:"deployment_id"`
+	AdvisoryID   string `json:"advisory_id"`
+	Until        int64  `json:"until"`
+	Day          int64  `json:"day"`
+}
+
+func parseAcceptance(o *object) request {
+	r := &acceptanceRequest{o.id("deployment_id"), o.id("advisory_id"), o.integer("until", 0, maxDay), o.day()}
+	if r.Until < r.Day {
+		o.fail("until must not be before day")
+	}
+	return r
+}
+
+func (r *acceptanceRequest) day() int64 { return r.Day }
+
+func (r *acceptanceRequest) prepare(s *state, caller string) (int, any, *refusal) {
+	d, failed := s.visibleDeployment(caller, r.DeploymentID)
+	if failed != nil {
+		return 0, nil, failed
+	}
+	if e := d.exposedTo(r.AdvisoryID); e == nil || !e.open() {
+		return 0, nil, refuse(http.StatusConflict, "not_exposed", "%s has no open exposure to %s", d.ID, r.AdvisoryID)
+	}
+	return http.StatusCreated, map[string]any{"acceptance": struct {
+		DeploymentID string `json:"deployment_id"`
+		AdvisoryID   string `json:"advisory_id"`
+		From         int64  `json:"from"`
+		Until        int64  `json:"until"`
+	}{r.DeploymentID, r.AdvisoryID, r.Day, r.Until}}, nil
+}
+
+func (r *acceptanceRequest) apply(s *state) {
+	s.deployments[r.DeploymentID].exposedTo(r.AdvisoryID).accept(r.Day, r.Until)
+}
 
 // --- POST /deployments/{deployment_id}/scans
 
@@ -365,8 +561,11 @@ func (r *scanRequest) prepare(s *state, _ string) (int, any, *refusal) {
 			return 0, nil, refuse(http.StatusConflict, "unknown_release", "%s %s has not been released", p.Name, p.Version)
 		}
 	}
-	record := s.deployments[r.deploymentID].record(s.day)
-	record.Packages, record.LastScanDay = r.sorted(), &r.Day
+	// The answer shows the deployment as it is now, whatever the scan's day.
+	record := s.deployments[r.deploymentID].record(forever)
+	if record.LastScanDay == nil || *record.LastScanDay <= r.Day {
+		record.Packages, record.LastScanDay = r.sorted(), &r.Day
+	}
 	return http.StatusOK, map[string]any{"deployment": record}, nil
 }
 
@@ -410,7 +609,7 @@ func (r *changeRequest) changed(now settings) settings {
 }
 
 func (r *changeRequest) prepare(s *state, _ string) (int, any, *refusal) {
-	record := s.deployments[r.deploymentID].record(s.day)
+	record := s.deployments[r.deploymentID].record(forever)
 	record.settings = r.changed(record.settings)
 	return http.StatusOK, map[string]any{"deployment": record}, nil
 }

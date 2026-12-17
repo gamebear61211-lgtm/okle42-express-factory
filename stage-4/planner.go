@@ -175,6 +175,7 @@ func lateFrom(fixBy, day int64) int {
 // outlook is what the planner expects of one package.
 type outlook struct {
 	plain    bool
+	day      int64 // the plan's
 	releases []release
 	threats  []threat
 	// promising orders the releases a plan may use by what they would weigh if
@@ -183,10 +184,16 @@ type outlook struct {
 }
 
 func newOutlook(s *state, id packageID, day int64) *outlook {
-	o := &outlook{plain: id.Ecosystem == plain, releases: s.releases[id], threats: make([]threat, len(s.byPackage[id]))}
+	var standing []*advisory
+	for _, a := range s.byPackage[id] {
+		if a.WithdrawnDay == nil {
+			standing = append(standing, a)
+		}
+	}
+	o := &outlook{plain: id.Ecosystem == plain, day: day, releases: s.releases[id], threats: make([]threat, len(standing))}
 	newest := len(o.releases) - 1
 	asNew := make([]float64, len(o.releases))
-	for i, a := range s.byPackage[id] {
+	for i, a := range standing {
 		t := &o.threats[i]
 		*t = threat{advisory: a, covers: make([]bool, len(o.releases)), lastClear: -1}
 		for _, r := range a.Ranges { // the releases are in order, so a range is a run of them
@@ -232,9 +239,9 @@ func (o *outlook) index(v version) int {
 
 // fixDays lists the fix-by days of a deployment's open exposures by the number
 // of their advisory, with 0, which is nobody's fix-by day, for the others.
-func fixDays(d *deployment, advisories int) []int64 {
+func fixDays(d *deployment, day int64, advisories int) []int64 {
 	days := make([]int64, advisories)
-	for _, e := range d.open {
+	for e := range d.exposures(day, forever, "") {
 		days[e.advisory.number] = e.fixBy
 	}
 	return days
@@ -418,7 +425,7 @@ func findGroups(s *state, day int64) ([]*group, []*bundle) {
 		if len(days) == 0 {
 			return
 		}
-		fixDays := fixDays(d, len(s.advisories))
+		fixDays := fixDays(d, day, len(s.advisories))
 		b := &bundle{deployment: d, days: days, fit: d.fitOf(table), jobs: make([]*job, len(d.Packages))}
 		b.to = slices.Clone(b.fit.running)
 		bundles[i] = b
@@ -1239,13 +1246,14 @@ func (d *draft) fill(groups []*group) bool {
 	return true
 }
 
-// closing finds the releases that close an open exposure of the job, or nil. In
+// closing finds the releases that close an open exposure of the job that is not
+// accepted on the plan's day, or nil. In
 // order are first the one that is expected to weigh least among the most
 // promising, then the others.
 func (o *outlook) closing(j *job) (goals releaseSet, order []int) {
 	var closable []*threat // the open exposures that some newer release closes
 	for i := range o.threats {
-		if t := &o.threats[i]; t.covers[j.running] && t.lastClear > j.running {
+		if t := &o.threats[i]; t.covers[j.running] && t.lastClear > j.running && !j.deployment.accepts(t.advisory, o.day) {
 			closable = append(closable, t)
 		}
 	}

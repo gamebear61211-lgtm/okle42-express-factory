@@ -20,10 +20,11 @@ import (
 // and an export only sends them.
 
 const (
-	exportFormat = "exposure-journal-3"
+	exportFormat = "exposure-journal-4"
 	// What the services of the earlier stages write. See parseExport.
 	stage1Format = "exposure-journal-1"
 	stage2Format = "exposure-journal-2"
+	stage3Format = "exposure-journal-3"
 )
 
 // chunk is a part of the journal: whole lines, as a gzip member in base64.
@@ -82,17 +83,18 @@ func writeExport(w http.ResponseWriter, h history) {
 var errAltered = errors.New("the document was altered")
 
 // parseExport returns the journal's lines from a document that this service or
-// that of an earlier stage made, and whether it was an earlier one.
+// that of an earlier stage made, and the mark to put after the lines of an
+// earlier one.
 //
-// A stage-1 document has one chunk and a checksum of its own; a stage-2 document
-// differs only in its format. The lines of neither need a conversion. They are
+// A stage-1 document has one chunk and a checksum of its own; those of stages 2
+// and 3 differ only in their format. The lines of none need a conversion. They are
 // requests and their answers: a request without an ecosystem means plain here,
 // and one without requires requires nothing, so replaying it gives this stage's
 // state, and its answer is kept as it was given.
-func parseExport(raw []byte) (lines io.Reader, earlier bool, err error) {
+func parseExport(raw []byte) (lines io.Reader, mark *record, err error) {
 	o := parseObject(raw)
 	format := o.text("format", func(s string) bool {
-		return s == exportFormat || s == stage2Format || s == stage1Format
+		return s == exportFormat || s == stage3Format || s == stage2Format || s == stage1Format
 	})
 	sum := o.text("sha256", nonEmpty)
 	var chunks []string
@@ -108,7 +110,7 @@ func parseExport(raw []byte) (lines io.Reader, earlier bool, err error) {
 		}
 	}
 	if err := o.done(); err != nil {
-		return nil, false, err
+		return nil, nil, err
 	}
 
 	var packed []io.Reader
@@ -123,8 +125,14 @@ func parseExport(raw []byte) (lines io.Reader, earlier bool, err error) {
 		want = hex.EncodeToString(whole[:])
 	}
 	if sum != want {
-		return nil, false, errAltered
+		return nil, nil, errAltered
 	}
 	lines, err = gzip.NewReader(io.MultiReader(packed...))
-	return lines, format != exportFormat, err
+	switch format {
+	case stage1Format, stage2Format:
+		mark = &record{Earlier: true, Stage3: true}
+	case stage3Format:
+		mark = &record{Stage3: true}
+	}
+	return lines, mark, err
 }

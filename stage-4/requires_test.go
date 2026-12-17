@@ -96,7 +96,7 @@ func demandingState(t *testing.T, rng *rand.Rand) *state {
 		}
 	}
 	for i := range 1 + rng.IntN(3) {
-		d := &deployment{ID: fmt.Sprintf("d%d", i), settings: settings{int64(1 + rng.IntN(5)), []int64{int64(rng.IntN(2)), 2}}}
+		d := newDeployment(fmt.Sprintf("d%d", i), "", settings{int64(1 + rng.IntN(5)), []int64{int64(rng.IntN(2)), 2}})
 		if rng.IntN(5) == 0 {
 			d.freezes = []freeze{{1, 2}}
 		}
@@ -178,7 +178,7 @@ func closers(s *state, d *deployment, day int64, planned []upgrade, slots int) m
 		if len(extra) == 0 || !rule3(s, d, day, slices.Concat(own, extra)) || slotsOf(slices.Concat(planned, extra)) > slots {
 			return
 		}
-		for _, e := range d.open {
+		for _, e := range counted(d, day) {
 			for _, u := range extra {
 				if u.packageID == e.advisory.packageID && !e.advisory.covers(u.Version) {
 					closed[u.packageID] = true
@@ -199,7 +199,7 @@ func single(s *state, d *deployment, day int64, planned []upgrade) *upgrade {
 			own = append(own, u)
 		}
 	}
-	for _, e := range d.open {
+	for _, e := range counted(d, day) {
 		id := e.advisory.packageID
 		if slices.ContainsFunc(own, func(u upgrade) bool { return u.packageID == id }) {
 			continue
@@ -257,7 +257,7 @@ func TestNoSingleUpgradeIsLeftOut(t *testing.T) {
 			Ranges: []versionRange{{Fixed: end(int(a[2].(float64)))}}, Severity: int64(a[3].(float64)), Likelihood: 100})
 	}
 	for i, runs := range f.Runs {
-		d := &deployment{ID: fmt.Sprintf("d%03d", i), settings: settings{int64(1 + i%5), []int64{0, 1, 2, 3, 4, 5, 6}}}
+		d := newDeployment(fmt.Sprintf("d%03d", i), "", settings{int64(1 + i%5), []int64{0, 1, 2, 3, 4, 5, 6}})
 		s.deployments[d.ID], s.order = d, append(s.order, d)
 		var list []installed
 		for _, r := range runs {
@@ -290,9 +290,12 @@ func TestPlansKeepRequirements(t *testing.T) {
 	defer func(e effort) { efforts = e }(efforts)
 	usual, endings := efforts, [unsettled + 1]int{}
 	spare, bundles, blocked, shared := 0, 0, 0, 0
-	for seed := range uint64(20000) {
+	for seed := range uint64(26000) {
 		rng := rand.New(rand.NewPCG(seed, 5))
 		s := demandingState(t, rng)
+		if seed%8 > 5 {
+			revise(s, seed)
+		}
 		// Half of the plans may do next to nothing before they give up a search.
 		efforts = usual
 		if seed%2 == 1 {
@@ -347,7 +350,7 @@ func TestPlansKeepRequirements(t *testing.T) {
 			if closed := closers(s, e, day, upgrades, slots); len(closed) > 0 {
 				t.Fatalf("seed %d: %d of %d slots taken, and %s could still close %v", seed, taken, slots, e.ID, closed)
 			}
-			if e.plannable(day) && len(e.open) > len(own) {
+			if e.plannable(day) && len(counted(e, day)) > len(own) {
 				blocked++
 			}
 		}
@@ -555,7 +558,7 @@ func knottyState(t *testing.T, seed uint64) *state {
 			Severity: int64(1 + rng.IntN(100)), Likelihood: int64(rng.IntN(1001))})
 	}
 	for i := range 5 {
-		d := &deployment{ID: fmt.Sprintf("d%d", i), settings: settings{int64(1 + rng.IntN(5)), []int64{0, 1, 2, 3, 4, 5, 6}}}
+		d := newDeployment(fmt.Sprintf("d%d", i), "", settings{int64(1 + rng.IntN(5)), []int64{0, 1, 2, 3, 4, 5, 6}})
 		s.deployments[d.ID], s.order = d, append(s.order, d)
 		var runs []installed
 		for p := range packages {
@@ -606,7 +609,7 @@ func TestPlanDoesNotLeanOnWhatItRuledOut(t *testing.T) {
 			release(name, 1, next, 2)
 			release(name, 2, next, 1)
 		}
-		d := &deployment{ID: "d", settings: settings{3, []int64{0, 1, 2, 3, 4, 5, 6}}}
+		d := newDeployment("d", "", settings{3, []int64{0, 1, 2, 3, 4, 5, 6}})
 		s.deployments[d.ID], s.order = d, append(s.order, d)
 		s.scan(d, runs, 0)
 		advise("b", 3, 10)
@@ -646,7 +649,7 @@ func TestPlanDoesNotDependOnEarlierOnes(t *testing.T) {
 			if slices.ContainsFunc(own, func(u upgrade) bool { return !rule3(s, d, day, []upgrade{u}) }) {
 				bundles++
 			}
-			if len(own) < len(d.open) && slotsOf(want) < slots {
+			if len(own) < len(counted(d, day)) && slotsOf(want) < slots {
 				stuck++
 			}
 		}

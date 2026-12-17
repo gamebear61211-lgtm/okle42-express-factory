@@ -47,19 +47,19 @@ func TestCallers(t *testing.T) {
 // Each request carries every fault from one check on; the first one answers.
 func TestCheckOrder(t *testing.T) {
 	s := start(t)
-	s.release("libz", 5, "1.0.0")
+	s.release("libz", 16, "1.0.0")
 	const bad, stale = `{"day":"x"}`, `{"day":1,"packages":[{"package":"nope","version":"1.0.0"}]}`
 	s.want(s.do("POST", "/deployments/dx/scans", "?", "", bad), 401, "unauthenticated")
 	s.want(s.do("POST", "/deployments/dx/scans", "O", "", bad), 403, "forbidden")
 	s.want(s.do("POST", "/deployments/dx/scans", "S", "", bad), 404, "not_found")
 	s.want(s.do("POST", "/deployments/d1/scans", "S", "", stale), 422, "validation_failed")
 	s.want(s.do("POST", "/deployments/d1/scans", "S", strings.Repeat("k", 201), stale), 422, "validation_failed")
-	s.want(s.do("POST", "/deployments/d1/scans", "S", "used", `{"day":5,"packages":[]}`), 200, "")
+	s.want(s.do("POST", "/deployments/d1/scans", "S", "used", `{"day":16,"packages":[]}`), 200, "")
 	s.want(s.do("POST", "/deployments/d1/scans", "S", "used", bad), 422, "validation_failed")
 	s.want(s.do("POST", "/deployments/d1/scans", "S", "used", stale), 409, "idempotency_key_reuse")
 	s.want(s.do("POST", "/deployments/d1/scans", "S", "new", stale), 409, "stale_time")
 	s.want(s.post("/deployments/d1/scans", "S", strings.Replace(stale, "1", "9", 1)), 409, "unknown_release")
-	s.want(s.get("/summary", "O"), 200, `{"day":5,"open_exposures":0,"overdue":0,"exploited_open":0,"risk":0}`)
+	s.want(s.get("/summary", "O"), 200, `{"day":16,"open_exposures":0,"overdue":0,"exploited_open":0,"risk":0}`)
 }
 
 func TestInvalidBodies(t *testing.T) {
@@ -136,7 +136,7 @@ func TestInvalidResetChangesNothing(t *testing.T) {
 func TestAdvisoryResponses(t *testing.T) {
 	s := start(t)
 	body := `{"advisory_id":"A1","package":"libz","ranges":[{"introduced":null,"fixed":"1.2.0"}],"severity":75,"likelihood":120,"day":3}`
-	want := `{"advisory":{"advisory_id":"A1","ecosystem":"plain","package":"libz","ranges":[{"introduced":null,"fixed":"1.2.0"}],"severity":75,"likelihood":120,"published_day":3,"exploited_day":null}}`
+	want := `{"advisory":{"advisory_id":"A1","ecosystem":"plain","package":"libz","ranges":[{"introduced":null,"fixed":"1.2.0"}],"severity":75,"likelihood":120,"published_day":3,"exploited_day":null,"amended_day":null,"withdrawn_day":null}}`
 	s.want(s.post("/advisories", "F", body), 201, want)
 	s.want(s.post("/advisories", "F", body), 409, "already_exists")
 	s.want(s.get("/advisories/A1", "O"), 200, want)
@@ -157,7 +157,7 @@ func TestExposuresOpenAndClose(t *testing.T) {
 	}
 	s.scan("d1", 4, libz("1.1.0")) // still inside: the same exposure
 	s.want(s.get("/exposures?deployment_id=d1", "T1"), 200, `{"exposures":[{"deployment_id":"d1","advisory_id":"A",
-		"ecosystem":"plain","package":"libz","version":"1.1.0","via":["libz"],"opened_day":2,"fix_by":32,"exploited":false,"overdue":false}],"has_more":false}`)
+		"ecosystem":"plain","package":"libz","version":"1.1.0","via":["libz"],"opened_day":2,"fix_by":32,"exploited":false,"overdue":false,"accepted_until":null}],"has_more":false}`)
 	s.scan("d1", 5, libz("1.2.0"))
 	s.scan("d2", 5, `[]`)
 	if got := s.exposures(""); got != "" {

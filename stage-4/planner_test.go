@@ -69,7 +69,7 @@ func randomState(t *testing.T, rng *rand.Rand) *state {
 		}
 	}
 	for i := range 8 {
-		d := &deployment{ID: fmt.Sprintf("d%d", i), settings: settings{int64(1 + rng.IntN(5)), []int64{int64(rng.IntN(2)), 2}}}
+		d := newDeployment(fmt.Sprintf("d%d", i), "", settings{int64(1 + rng.IntN(5)), []int64{int64(rng.IntN(2)), 2}})
 		if rng.IntN(4) == 0 {
 			d.freezes = []freeze{{1, 2}, {2, 3}}
 		}
@@ -124,6 +124,9 @@ func TestPlansKeepTheRules(t *testing.T) {
 	for seed := range uint64(3000) {
 		rng := rand.New(rand.NewPCG(seed, 1))
 		s := randomState(t, rng)
+		if seed%2 == 1 {
+			revise(s, seed)
+		}
 		day, slots := int64(rng.IntN(5)), rng.IntN(12)
 		upgrades := plan(s, day, slots)
 		taken := slotsOf(upgrades)
@@ -154,7 +157,7 @@ func TestPlansKeepTheRules(t *testing.T) {
 		}
 		spare++
 		for _, d := range s.order {
-			for _, e := range d.open {
+			for _, e := range counted(d, day) {
 				id := e.advisory.packageID
 				running, _ := d.runs(id)
 				for _, r := range s.releases[id] {
@@ -260,7 +263,7 @@ func TestSamePlanOnAnyNumberOfProcessors(t *testing.T) {
 	slices.SortFunc(ids, comparePackages)
 	rng := rand.New(rand.NewPCG(4, 4))
 	for i := range 100 {
-		d := &deployment{ID: fmt.Sprintf("d%03d", i), settings: settings{int64(1 + rng.IntN(5)), []int64{int64(rng.IntN(7)), 3}}}
+		d := newDeployment(fmt.Sprintf("d%03d", i), "", settings{int64(1 + rng.IntN(5)), []int64{int64(rng.IntN(7)), 3}})
 		s.deployments[d.ID], s.order = d, append(s.order, d)
 		var packages []installed
 		for _, id := range ids {

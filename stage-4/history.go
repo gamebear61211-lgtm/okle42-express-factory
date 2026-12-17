@@ -2,12 +2,33 @@ package main
 
 import (
 	"iter"
+	"math"
 	"slices"
 	"sort"
+	"strings"
 )
 
-// What a deployment was on an earlier day is kept as the changes since: every
-// value that was replaced, with the day that happened. A read of the past takes
+// What was so on an earlier day can change: a scan may arrive late. So there are
+// two days to a question about the past, the day it is about and the day whose
+// knowledge it is to be answered with. Only a scan and a flag can be about an
+// earlier day than that of their arrival. Everything else is known from its own
+// day on, and since an answer never knows less than the day it is about, only
+// those two need to say when they arrived.
+
+// moment puts the requests in order: by day, and those of one day by when they
+// were accepted.
+type moment struct {
+	day   int64
+	order int
+}
+
+func (m moment) before(n moment) bool { return m.day < n.day || m.day == n.day && m.order < n.order }
+
+// forever is a day after all others. Known until forever is known now.
+const forever = math.MaxInt64
+
+// The settings of a deployment only change on the latest day. Their past is kept
+// as the values that were replaced, with the day that happened, and a read takes
 // the value that stood at the end of its day.
 
 // past holds the replaced values of one thing, oldest first.
@@ -40,24 +61,286 @@ func (p past[T]) at(day int64, now T) T {
 	return now
 }
 
-// closedExposure is an exposure that was open at the end of the days from its
-// openedDay until the one before closedDay.
-type closedExposure struct {
-	exposure
-	closedDay int64
+// scan is what a scan said that a deployment ran at a moment, and the day on
+// which it was received: the highest accepted day by then.
+type scan struct {
+	moment
+	received int64
+	running
 }
 
-// openOn gives the exposures that were open at the end of a day, in no order.
-func (d *deployment) openOn(day int64) iter.Seq[exposure] {
-	return func(yield func(exposure) bool) {
-		for _, e := range d.open {
-			if e.openedDay <= day && !yield(e) {
+// ranOn is what the deployment ran at the end of a day, as it was known at the
+// end of another.
+func (d *deployment) ranOn(day, known int64) running {
+	i := sort.Search(len(d.scans), func(i int) bool { return d.scans[i].day > day }) - 1
+	for ; i >= 0; i-- {
+		if d.scans[i].received <= known {
+			return d.scans[i].running
+		}
+	}
+	return nothing
+}
+
+// versionChange is the version of a package from a moment on, nil when it does
+// not run.
+type versionChange struct {
+	from    moment
+	version *version
+}
+
+func sameVersion(a, b *version) bool {
+	return a == b || a != nil && b != nil && a.compare(*b) == 0
+}
+
+// changes gives the packages whose version differs between two lists by package,
+// with the one in the second.
+func changes(before, after []installed) iter.Seq2[packageID, *version] {
+	return func(yield func(packageID, *version) bool) {
+		for len(before) > 0 || len(after) > 0 {
+			order := 0
+			switch {
+			case len(before) == 0:
+				order = 1
+			case len(after) == 0:
+				order = -1
+			default:
+				order = comparePackages(before[0].packageID, after[0].packageID)
+			}
+			var was, is *version
+			var id packageID
+			if order <= 0 {
+				id, was, before = before[0].packageID, &before[0].Version, before[1:]
+			}
+			if order >= 0 {
+				id, is, after = after[0].packageID, &after[0].Version, after[1:]
+			}
+			if !sameVersion(was, is) && !yield(id, is) {
 				return
 			}
 		}
-		closedLater := sort.Search(len(d.closed), func(i int) bool { return d.closed[i].closedDay > day })
-		for _, e := range d.closed[closedLater:] {
-			if e.openedDay <= day && !yield(e.exposure) {
+	}
+}
+
+// splice makes a package run a version from a moment until the next one that is
+// given, if any, and leaves the rest of its changes as they are.
+func splice(all []versionChange, from moment, next *moment, v *version) []versionChange {
+	i := sort.Search(len(all), func(i int) bool { return from.before(all[i].from) })
+	var was *version // before and, so far, after it
+	if i > 0 {
+		was = all[i-1].version
+	}
+	if sameVersion(was, v) {
+		return all
+	}
+	put := []versionChange{{from, v}}
+	end := i
+	if next != nil {
+		// Nothing changes between the two, as no scan lies there.
+		after := was
+		if i < len(all) && all[i].from == *next {
+			after = all[i].version
+			end++
+		}
+		if !sameVersion(v, after) {
+			put = append(put, versionChange{*next, after})
+		}
+	}
+	return slices.Replace(all, i, end, put...)
+}
+
+// exposedTo is the exposures of a deployment to one advisory.
+type exposedTo struct {
+	advisory *advisory
+	spells   []spell // by day, as they are known now
+	// told has the spells that a late scan has changed, as they were known before.
+	told []toldSpell
+	// accepted is the acceptances by their first day. Each has the highest until
+	// of those up to it, which stands wherever it covers the day.
+	accepted []acceptance
+}
+
+// spell is an exposure that was open at the end of the days from opened until the
+// one before closed, which is forever while it is open.
+type spell struct {
+	opened, closed int64
+	// since is the day on which a late scan told of it, 0 when none had to.
+	since int64
+}
+
+// toldSpell is a spell that was known until a day, not included.
+type toldSpell struct {
+	spell
+	until int64
+}
+
+type acceptance struct{ from, until int64 }
+
+func (e *exposedTo) open() bool {
+	return len(e.spells) > 0 && e.spells[len(e.spells)-1].closed == forever
+}
+
+// openedBy is the opened day of the exposure that was open at the end of a day,
+// as it was known at the end of another.
+func (e *exposedTo) openedBy(day, known int64) (int64, bool) {
+	for i := len(e.spells) - 1; i >= 0; i-- {
+		if s := &e.spells[i]; s.opened <= day && day < s.closed && s.since <= known {
+			return s.opened, true
+		}
+	}
+	for i := range e.told {
+		if s := &e.told[i]; s.opened <= day && day < s.closed && s.since <= known && known < s.until {
+			return s.opened, true
+		}
+	}
+	return 0, false
+}
+
+// acceptedUntil is the last day of the acceptances that cover a day, or nil.
+func (e *exposedTo) acceptedUntil(day int64) *int64 {
+	i := sort.Search(len(e.accepted), func(i int) bool { return e.accepted[i].from > day }) - 1
+	if i < 0 || e.accepted[i].until < day {
+		return nil
+	}
+	return &e.accepted[i].until
+}
+
+func (e *exposedTo) accept(from, until int64) {
+	if n := len(e.accepted); n > 0 {
+		until = max(until, e.accepted[n-1].until)
+	}
+	e.accepted = append(e.accepted, acceptance{from, until})
+}
+
+func (d *deployment) findExposed(advisoryID string) (int, bool) {
+	return slices.BinarySearchFunc(d.exposed, advisoryID, func(e *exposedTo, id string) int {
+		return strings.Compare(e.advisory.ID, id)
+	})
+}
+
+// exposedTo finds the exposures to an advisory, or nil when there never was one.
+func (d *deployment) exposedTo(advisoryID string) *exposedTo {
+	if i, found := d.findExposed(advisoryID); found {
+		return d.exposed[i]
+	}
+	return nil
+}
+
+func (d *deployment) makeExposedTo(a *advisory) *exposedTo {
+	i, found := d.findExposed(a.ID)
+	if !found {
+		d.exposed = slices.Insert(d.exposed, i, &exposedTo{advisory: a})
+	}
+	return d.exposed[i]
+}
+
+// turn opens or closes the exposure to an advisory at the latest moment, if it
+// is not so already.
+func (d *deployment) turn(a *advisory, open bool, day int64) {
+	e := d.exposedTo(a.ID)
+	switch {
+	case open == (e != nil && e.open()):
+	case open:
+		e = d.makeExposedTo(a)
+		e.spells = append(e.spells, spell{opened: day, closed: forever})
+	default:
+		last := len(e.spells) - 1
+		if e.spells[last].closed = day; e.spells[last].opened == day { // no day ended with it
+			e.spells = e.spells[:last]
+		}
+	}
+}
+
+// retell works out all exposures to an advisory again, after a late scan that was
+// received on a day.
+func (d *deployment) retell(a *advisory, received int64) {
+	spells := findSpells(d.ran[a.packageID], a.terms)
+	e := d.exposedTo(a.ID)
+	if e == nil {
+		if len(spells) == 0 {
+			return
+		}
+		e = d.makeExposedTo(a)
+	}
+	// Both lists are by opened day, which no two spells of a list share.
+	old := e.spells
+	for i := range spells {
+		s := &spells[i]
+		for len(old) > 0 && old[0].opened < s.opened {
+			e.forget(old[0], received)
+			old = old[1:]
+		}
+		s.since = received
+		if len(old) > 0 && old[0].opened == s.opened {
+			if old[0].closed == s.closed {
+				s.since = old[0].since
+			} else {
+				e.forget(old[0], received)
+			}
+			old = old[1:]
+		}
+	}
+	for _, s := range old {
+		e.forget(s, received)
+	}
+	e.spells = spells
+}
+
+// forget keeps a spell that is known no more for reading what was known.
+func (e *exposedTo) forget(s spell, received int64) {
+	if s.since < received {
+		e.told = append(e.told, toldSpell{s, received})
+	}
+}
+
+// findSpells works out when a package ran at a version that an advisory covered.
+func findSpells(ran []versionChange, all []terms) []spell {
+	var spells []spell
+	var runs *version
+	var ranges []versionRange
+	open := false
+	for len(ran) > 0 || len(all) > 0 {
+		var day int64
+		if len(all) == 0 || len(ran) > 0 && ran[0].from.before(all[0].from) {
+			day, runs, ran = ran[0].from.day, ran[0].version, ran[1:]
+		} else {
+			day, ranges, all = all[0].from.day, all[0].ranges, all[1:]
+		}
+		now := runs != nil && anyContains(ranges, *runs)
+		switch {
+		case now == open:
+		case now:
+			spells = append(spells, spell{opened: day, closed: forever})
+		default:
+			last := len(spells) - 1
+			if spells[last].closed = day; spells[last].opened == day { // no day ended with it
+				spells = spells[:last]
+			}
+		}
+		open = now
+	}
+	return spells
+}
+
+// exposures gives the exposures that were open at the end of a day by advisory
+// id, as they were known at the end of another. The first is the one after an
+// advisory id.
+func (d *deployment) exposures(day, known int64, after string) iter.Seq[exposure] {
+	return func(yield func(exposure) bool) {
+		first, found := d.findExposed(after)
+		if found {
+			first++
+		}
+		for _, e := range d.exposed[first:] {
+			opened, open := e.openedBy(day, known)
+			if !open {
+				continue
+			}
+			a := e.advisory
+			one := exposure{advisory: a, openedDay: opened, severity: a.severityOn(day),
+				exploited: a.exploitedBy(day, known), acceptedUntil: e.acceptedUntil(day)}
+			one.fixBy = opened + daysToFix(one.severity)
+			one.overdue = day > one.fixBy && one.acceptedUntil == nil
+			if !yield(one) {
 				return
 			}
 		}
@@ -123,6 +406,9 @@ type running struct {
 	reach reach
 }
 
+// nothing is what a deployment runs before its first scan.
+var nothing = running{Packages: []installed{}}
+
 // find returns the place of a package in Packages.
 func (r running) find(id packageID) (int, bool) {
 	return slices.BinarySearchFunc(r.Packages, id, func(p installed, id packageID) int {
@@ -137,4 +423,10 @@ func (r running) runs(id packageID) (version, bool) {
 		return version{}, false
 	}
 	return r.Packages[i].Version, true
+}
+
+// accepts reports whether the exposure to an advisory is accepted on a day.
+func (d *deployment) accepts(a *advisory, day int64) bool {
+	e := d.exposedTo(a.ID)
+	return e != nil && e.acceptedUntil(day) != nil
 }

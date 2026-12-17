@@ -3,7 +3,10 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"math/rand/v2"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -141,4 +144,37 @@ type exposureRowText struct {
 	D      string `json:"deployment_id"`
 	A      string `json:"advisory_id"`
 	Opened int    `json:"opened_day"`
+}
+
+// counted lists the exposures that rule 4 counts on a day.
+func counted(d *deployment, day int64) []*exposedTo {
+	var list []*exposedTo
+	for _, e := range d.exposed {
+		if e.open() && !d.accepts(e.advisory, day) {
+			list = append(list, e)
+		}
+	}
+	return list
+}
+
+// revise amends and withdraws some advisories and accepts some exposures. It has
+// its own numbers, so that the fleet stays the one it was.
+func revise(s *state, seed uint64) {
+	rng := rand.New(rand.NewPCG(seed, 77))
+	for _, a := range slices.SortedFunc(maps.Values(s.advisories), func(a, b *advisory) int { return a.number - b.number }) {
+		switch rng.IntN(8) {
+		case 0:
+			s.withdraw(a, 0)
+		case 1:
+			severity := int64(rng.IntN(101))
+			s.amend(a, []versionRange{{Introduced: a.Ranges[0].Introduced}}, &severity, 0)
+		}
+	}
+	for _, d := range s.order {
+		for _, e := range d.exposed {
+			if e.open() && rng.IntN(4) == 0 {
+				e.accept(0, int64(rng.IntN(5)))
+			}
+		}
+	}
 }

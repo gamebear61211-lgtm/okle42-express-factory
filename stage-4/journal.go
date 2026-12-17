@@ -13,23 +13,36 @@ import (
 
 // The journal is the service's only durable state: a file of records, one to a
 // line, each behind a checksum. The first record is a reset and every later
-// one a completed request of §12 with its response, or the mark that the records
+// one a completed request of §12 with its response, or a mark that the records
 // before it are from an earlier stage. A record is written before
 // its response is sent, so what a caller has been told is always in the file.
 //
 // Writes are not synced to the disk one by one: the kernel holds them, so they
 // outlive the process however it ends, but not a crash of the host.
 
-// record is one line of the journal: a reset, a completed request or the mark.
+// record is one line of the journal: a reset, a completed request or a mark.
 type record struct {
 	Reset    json.RawMessage `json:"reset,omitempty"`
-	Earlier  bool            `json:"earlier_stage,omitempty"` // the mark
+	Earlier  bool            `json:"earlier_stage,omitempty"` // a mark: the records before it are from stage 1 or 2
+	Stage3   bool            `json:"stage_3,omitempty"`       // a mark: they are from stage 1, 2 or 3
 	Caller   string          `json:"caller,omitempty"`
 	Key      []byte          `json:"key,omitempty"`
 	Path     string          `json:"path,omitempty"`
 	Body     json.RawMessage `json:"body,omitempty"`
 	Status   int             `json:"status,omitempty"`
 	Response json.RawMessage `json:"response,omitempty"`
+}
+
+func (r *record) isMark() bool { return r.Earlier || r.Stage3 }
+
+// mark applies a mark.
+func (s *state) mark(r *record) {
+	if r.Earlier {
+		s.cameFromBeforeHistory()
+	}
+	if r.Stage3 {
+		s.cameFromBeforeRevisions()
+	}
 }
 
 func (r *record) line() ([]byte, error) {
@@ -85,7 +98,7 @@ func (h *history) add(line []byte) {
 }
 
 // decoded is a line of the journal, read as far as that takes no state. One of
-// reset, rec.Earlier and req says what it is, or err why it cannot be read.
+// reset, rec is a mark and req says what it is, or err why it cannot be read.
 type decoded struct {
 	line     []byte
 	rec      *record
@@ -97,7 +110,7 @@ type decoded struct {
 
 func decode(line []byte) decoded {
 	d := decoded{line: line}
-	if d.rec, d.err = parseLine(line); d.err != nil || d.rec.Earlier {
+	if d.rec, d.err = parseLine(line); d.err != nil || d.rec.isMark() {
 		return d
 	}
 	if d.rec.Reset != nil {
@@ -161,11 +174,16 @@ func replay(lines io.Reader) (*state, history, int64, error) {
 		switch {
 		case d.reset != nil:
 			s = newState(d.reset)
-		case d.rec.Earlier:
-			s.cameFromEarlierStage()
+		case d.rec.isMark():
+			s.mark(d.rec)
 		case d.endpoint.known != nil && !d.endpoint.known(s):
 			return s, h, offset, fmt.Errorf("a record has the unknown path %s", d.rec.Path)
 		default:
+			if one, ok := d.req.(resolver); ok {
+				if err := one.resolve(s); err != nil {
+					return s, h, offset, err
+				}
+			}
 			s.apply(d.rec, d.req)
 		}
 		h.add(d.line)

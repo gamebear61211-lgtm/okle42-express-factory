@@ -227,7 +227,8 @@ function exposureRow(one, day) {
   cell('Package', tagged(element('span', 'name', `${one.ecosystem} ${one.package}`), `${id}-package`));
   cell('Version', tagged(element('span', 'name', one.version), `${id}-version`));
   cell('Fix by day', tagged(element('span', 'fix', String(one.fix_by)), `${id}-due`),
-    element('span', 'when', untilText(one.fix_by, day)));
+    one.accepted_until === null ? element('span', 'when', untilText(one.fix_by, day))
+      : tagged(element('span', 'when', `accepted until day ${one.accepted_until}`), `${id}-accepted`));
 
   const state = one.exploited ? 'exploited' : one.overdue ? 'overdue' : 'open';
   const badge = element('span', `state ${state}`);

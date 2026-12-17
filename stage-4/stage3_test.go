@@ -209,7 +209,7 @@ func TestReadingThePast(t *testing.T) {
 	s.scan("d1", 22, `[`+old+`]`)
 
 	row := func(version, via string, opened, fixBy int, exploited, overdue bool) string {
-		return fmt.Sprintf(`{"exposures":[{"deployment_id":"d1","advisory_id":"A",%s,"version":%q,"via":[%q],"opened_day":%d,"fix_by":%d,"exploited":%v,"overdue":%v}],"has_more":false}`,
+		return fmt.Sprintf(`{"exposures":[{"deployment_id":"d1","advisory_id":"A",%s,"version":%q,"via":[%q],"opened_day":%d,"fix_by":%d,"exploited":%v,"overdue":%v,"accepted_until":null}],"has_more":false}`,
 			in(heron, "libz"), version, via, opened, fixBy, exploited, overdue)
 	}
 	const none = `{"exposures":[],"has_more":false}`
@@ -397,8 +397,8 @@ func TestImportFromStage2(t *testing.T) {
 			s.want(s.get(target+"?as_of=6", "O"), 200, s.get(target, "O").raw)
 		}
 		s.want(s.get("/exposures?as_of=6", "O"), 200, `{"exposures":[
-			{"deployment_id":"d1","advisory_id":"A",`+in(heron, "libz")+`,"version":"1.0.0","via":["libz"],"opened_day":3,"fix_by":33,"exploited":true,"overdue":false},
-			{"deployment_id":"d3","advisory_id":"A",`+in(heron, "libz")+`,"version":"1.1","via":["libz"],"opened_day":3,"fix_by":33,"exploited":true,"overdue":false}],"has_more":false}`)
+			{"deployment_id":"d1","advisory_id":"A",`+in(heron, "libz")+`,"version":"1.0.0","via":["libz"],"opened_day":3,"fix_by":33,"exploited":true,"overdue":false,"accepted_until":null},
+			{"deployment_id":"d3","advisory_id":"A",`+in(heron, "libz")+`,"version":"1.1","via":["libz"],"opened_day":3,"fix_by":33,"exploited":true,"overdue":false,"accepted_until":null}],"has_more":false}`)
 		s.want(s.get("/deployments/d1", "T1"), 200, `{"deployment":{"deployment_id":"d1","team_id":"t1","criticality":4,"windows":[0],
 			"packages":[`+runs(heron, "libz", "1.0.0")+`,`+runs(wren, "api", "1.1.0")+`],"last_scan_day":1}}`)
 		s.want(s.get("/deployments/d2", "T2"), 401, "unauthenticated")

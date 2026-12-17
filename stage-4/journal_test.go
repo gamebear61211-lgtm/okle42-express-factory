@@ -28,6 +28,11 @@ func busy(t *testing.T) *service {
 	s.scan("d3", 4, `[`+runs(heron, "libh", "1.0")+`,`+runs(plain, "libz", "1.1.0")+`]`)
 	s.want(s.post("/yanks", "F", `{`+in(heron, "libh")+`,"version":"1.1.0","day":4}`), 200, "")
 	s.want(s.post("/freezes", "T1", `{"deployment_id":"d1","from":10,"until":10,"day":5}`), 201, "")
+	s.want(s.amend("H", 6, `"ranges":[{"introduced":"1.0","fixed":"1.3"}],"severity":80`), 200, "")
+	s.want(s.accept("N2", "d2", "H", 30, 7), 201, "")
+	s.scan("d1", 3, libz("1.1.0"))
+	s.want(s.post("/advisories/A/exploited", "F", `{"day":8,"since":2}`), 200, "")
+	s.want(s.post("/advisories/B/withdrawal", "F", `{"day":8}`), 200, "")
 	s.want(s.do("POST", "/releases", "F", "kept\xff", `{"package":"a","version":"1.0.0","day":9}`), 201, "")
 	return s
 }
@@ -35,7 +40,7 @@ func busy(t *testing.T) *service {
 // view is everything the service can be asked, and what it would do next.
 func view(s *service) string {
 	var out []string
-	for _, target := range []string{"/summary", "/exposures", "/deployments/d1", "/deployments/d2", "/deployments/d3", "/advisories/A", "/advisories/B"} {
+	for _, target := range []string{"/summary", "/exposures", "/deployments/d1", "/deployments/d2", "/deployments/d3", "/advisories/A", "/advisories/B", "/advisories/H", "/exposures?as_of=4&known=6", "/summary?as_of=8"} {
 		out = append(out, s.get(target, "O").raw)
 	}
 	for _, c := range [][4]string{

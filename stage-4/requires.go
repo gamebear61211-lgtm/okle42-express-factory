@@ -385,13 +385,21 @@ type search struct {
 	// What an answer may cost, set by the plan: a package that is in the plan
 	// already costs nothing, nor does a release whose slot is taken.
 	done []bool
-	paid []releaseSet // by package, nil when none is
+	paid []releaseSet // by the package's number in the table, as in draft, or nil
 	// order lists the releases of a set in the order to try them for package i.
 	order func(i int, set releaseSet) []int
 }
 
 func newSearch(f *fit) *search {
 	return &search{fit: f, queued: make([]bool, len(f.number)), clashes: make([]int, len(f.number)), limit: math.MaxInt}
+}
+
+// paidFor is the releases of package i that have a slot, nil when none has.
+func (w *search) paidFor(i int) releaseSet {
+	if w.paid == nil {
+		return nil
+	}
+	return w.paid[w.fit.number[i]]
 }
 
 func (w *search) changed(i int) {
@@ -569,7 +577,7 @@ func (w *search) try(level, next, slots int) []int {
 
 // free reports whether a package can move to a release that has a slot already.
 func (w *search) free(all releaseSet, i int) bool {
-	for n, word := range w.paid[i] {
+	for n, word := range w.paidFor(i) {
 		if word&w.fit.part(all, i)[n] != 0 {
 			return true
 		}
@@ -604,13 +612,14 @@ func (w *search) afford(all releaseSet, slots int) bool {
 		}
 		set := f.part(all, i)
 		counted := !set.has(f.running[i]) && !w.free(all, i)
+		paid := w.paidFor(i)
 		for release := range set.each {
 			w.work++
 			if release == f.running[i] {
 				continue
 			}
 			more := bits.OnesCount64(f.moves[i][release] & takes)
-			if !counted && (w.paid[i] == nil || !w.paid[i].has(release)) {
+			if !counted && (paid == nil || !paid.has(release)) {
 				more++
 			}
 			if more > spare {

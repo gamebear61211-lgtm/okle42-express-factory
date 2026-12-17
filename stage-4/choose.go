@@ -64,7 +64,6 @@ func (f *fit) smallest(i, release int) *smallSet {
 	if f.search == nil {
 		f.search = newSearch(f)
 		f.search.done = make([]bool, len(f.number))
-		f.search.paid = make([]releaseSet, len(f.number))
 		f.search.order = func(_ int, set releaseSet) []int { // the newest first
 			list := slices.Collect(set.each)
 			slices.Reverse(list)

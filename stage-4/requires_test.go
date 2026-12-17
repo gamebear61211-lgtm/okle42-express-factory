@@ -416,15 +416,16 @@ func TestSearchIsExact(t *testing.T) {
 		}
 		planned = append(planned, others...)
 		b.pin()
-		paid := make([]releaseSet, len(d.Packages))
+		paid := make([]releaseSet, len(f.table.releases))
 		for i, p := range d.Packages {
-			paid[i] = make(releaseSet, 1)
+			set := make(releaseSet, 1)
 			for _, u := range planned {
 				if u.packageID == p.packageID && u.Ecosystem != plain {
 					n, _ := findRelease(s.releases[u.packageID], u.Version)
-					paid[i].add(n)
+					set.add(n)
 				}
 			}
+			paid[f.number[i]] = set
 		}
 		b.search.paid = paid
 		b.search.order = func(i int, set releaseSet) []int { return slices.Collect(set.each) }

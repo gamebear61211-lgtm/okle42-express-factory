@@ -792,10 +792,10 @@ func (d *draft) prepare(j *job, order []int) {
 	b := j.bundle
 	if b.search == nil {
 		b.search = newSearch(b.fit)
+		b.search.paid = d.paid
 		b.sets = slices.Clone(b.fit.root)
 		b.pin()
 	}
-	d.look(b.search)
 	b.search.order = func(i int, set releaseSet) []int {
 		if i == j.place && order != nil {
 			return slices.DeleteFunc(slices.Clone(order), func(r int) bool { return !set.has(r) })
@@ -886,16 +886,6 @@ func (d *draft) search(b *bundle, i int, goals releaseSet, depth int) (to []int,
 	}
 }
 
-// look gives a search the slots that are taken so far.
-func (d *draft) look(w *search) {
-	if w.paid == nil {
-		w.paid = make([]releaseSet, len(w.fit.number))
-	}
-	for i, number := range w.fit.number {
-		w.paid[i] = d.paid[number]
-	}
-}
-
 // poolOf returns the pool of a bundle, and makes it for all its bundles when it
 // is the first to ask.
 func (d *draft) poolOf(b *bundle) *pool {
@@ -929,6 +919,7 @@ func (p *pool) rulesOut(d *draft, i int, goals releaseSet, slots, depth int) boo
 	}
 	if p.search == nil {
 		p.start()
+		p.search.paid = d.paid
 	}
 	set, reached := p.search.fit.part(p.sets, i), p.search.fit.part(p.reached, i)
 	wide := make(releaseSet, len(set)) // the running release can take a word more
@@ -946,7 +937,6 @@ func (p *pool) rulesOut(d *draft, i int, goals releaseSet, slots, depth int) boo
 	if depth <= p.gaveUp[i] || d.work <= 0 {
 		return false
 	}
-	d.look(p.search)
 	p.search.limit = min(depth, d.work)
 	to := p.search.find(p.sets, i, wide, slots)
 	d.work -= p.search.work
@@ -1014,16 +1004,20 @@ func (d *draft) closeRest(groups []*group) {
 	if d.count.taken == d.slots {
 		return
 	}
-	var open []question
+	var left []*job
 	for _, g := range groups {
 		for _, j := range g.jobs {
 			if j.today() && !j.upgraded {
-				if goals, order := g.outlook.closing(j); goals != nil {
-					open = append(open, question{j, goals, order})
-				}
+				left = append(left, j)
 			}
 		}
 	}
+	open := make([]question, len(left))
+	inParallel(len(left), func(i int) {
+		goals, order := left[i].outlook.closing(left[i])
+		open[i] = question{left[i], goals, order}
+	})
+	open = slices.DeleteFunc(open, func(q question) bool { return q.goals == nil })
 	d.work = efforts.close
 	open, depth := d.settle(open, efforts.first)
 	if len(open) == 0 {

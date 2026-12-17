@@ -293,8 +293,7 @@ func TestChangeKeepsFixBy(t *testing.T) {
 }
 
 func TestConcurrentRequestsTakeEffectOnce(t *testing.T) {
-	s := start(t)
-	race := func(target, token, body string, key func(int) string) map[reply]int {
+	race := func(s *service, target, token, body string, key func(int) string) map[reply]int {
 		var mu sync.Mutex
 		var wg sync.WaitGroup
 		got := map[reply]int{}
@@ -309,22 +308,23 @@ func TestConcurrentRequestsTakeEffectOnce(t *testing.T) {
 		wg.Wait()
 		return got
 	}
-	for target, c := range map[string][2]string{
-		"/releases":   {"F", `{"package":"libz","version":"%d.0.0","day":0}`},
-		"/advisories": {"F", `{"advisory_id":"A%d","package":"libz","ranges":[{"introduced":null,"fixed":null}],"severity":1,"likelihood":1,"day":0}`},
-		"/plans":      {"O", `{"day":%d,"slots":3}`},
-		"/tokens":     {"O", `{"team_id":"t1","token":"new%d","day":0}`},
+	for target, c := range map[string][3]string{
+		"/releases":   {"F", `{"package":"libz","version":"%d.0.0","day":0}`, "already_released"},
+		"/advisories": {"F", `{"advisory_id":"A%d","package":"libz","ranges":[{"introduced":null,"fixed":null}],"severity":1,"likelihood":1,"day":0}`, "already_exists"},
+		"/plans":      {"O", `{"day":%d,"slots":3}`, "already_planned"},
+		"/tokens":     {"O", `{"team_id":"t1","token":"new%d","day":0}`, "token_taken"},
 	} {
-		same := race(target, c[0], fmt.Sprintf(c[1], 0), func(int) string { return "same" + target })
+		s := start(t) // its own: an accepted plan makes earlier days stale
+		same := race(s, target, c[0], fmt.Sprintf(c[1], 0), func(int) string { return "same" + target })
 		if len(same) != 1 {
 			t.Errorf("%s: one key got %d answers", target, len(same))
 		}
 		winners := 0
-		for r, n := range race(target, c[0], fmt.Sprintf(c[1], 1), func(i int) string { return fmt.Sprint(target, i) }) {
+		for r, n := range race(s, target, c[0], fmt.Sprintf(c[1], 1), func(i int) string { return fmt.Sprint(target, i) }) {
 			if r.status < 300 {
 				winners += n
-			} else if r.status != 409 {
-				t.Errorf("%s: %+v", target, r)
+			} else {
+				s.want(r, 409, c[2])
 			}
 		}
 		if winners != 1 {

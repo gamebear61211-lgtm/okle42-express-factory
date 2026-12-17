@@ -5,7 +5,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"time"
 )
 
@@ -16,22 +15,14 @@ func main() {
 	if port == "" {
 		port = "8080"
 	}
-	journal, err := openJournal(filepath.Join(dataDir, "journal"))
+	handler, err := newServer(dataDir)
 	if err != nil {
-		log.Fatalf("open journal: %v", err)
+		log.Fatalf("open the journal: %v", err)
 	}
-	defer journal.Close()
-
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           http.HandlerFunc(serve),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	log.Fatal(srv.ListenAndServe())
-}
-
-// openJournal opens the file that holds the service's state, creating it on
-// the first start.
-func openJournal(path string) (*os.File, error) {
-	return os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
 }

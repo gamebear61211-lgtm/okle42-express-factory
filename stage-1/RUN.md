@@ -15,6 +15,9 @@ docker build -t exposure-stage-1 . && docker run -d --name exposure-stage-1 -e P
 
 All state is in `/data` in the container, and survives `docker kill` followed by
 `docker start`.
+Every response is written to the journal there before it is sent. Writes are
+not synced to the disk one by one, so a crash of the host itself, unlike a kill
+of the container, can lose the last seconds.
 Removing the container (`docker rm -f exposure-stage-1`) removes it.
 
 ## Test

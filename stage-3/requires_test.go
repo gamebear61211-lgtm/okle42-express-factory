@@ -340,8 +340,8 @@ func TestPlansKeepRequirements(t *testing.T) {
 					t.Fatalf("seed %d: %d of %d slots taken, and %v alone would close an exposure", seed, taken, slots, *u)
 				}
 			}
-			if taken == slots || d.end == unsettled {
-				continue
+			if taken == slots || d.end == unsettled && len(e.Packages) > atHand {
+				continue // closeAtHand only promises the small sets
 			}
 			spare++
 			if closed := closers(s, e, day, upgrades, slots); len(closed) > 0 {

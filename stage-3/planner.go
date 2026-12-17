@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"math"
+	"math/bits"
 	"runtime"
 	"slices"
 	"sync"
@@ -122,7 +123,9 @@ func newDraft(s *state, day int64, slots int) *draft {
 	if d.closeRest(groups); d.count.taken > bought {
 		d.ride(groups, left)
 	}
-	d.closeAtHand()
+	if d.end == unsettled && d.closeAtHand() {
+		d.ride(groups, left)
+	}
 	return d
 }
 
@@ -1033,48 +1036,99 @@ func (d *draft) closeRest(groups []*group) {
 	}
 }
 
+// atHand is how many upgrades closeAtHand tries together.
+const atHand = 3
+
 // closeAtHand is for what the searches left open when they ran out of work. It
-// needs no search: it upgrades each job alone where rule 3 allows that and there
-// is a slot, or with an offer that goes with the plan, and goes round until
-// nothing is added, as one upgrade can make way for another. It comes last, so
-// that nothing can make way for more.
-func (d *draft) closeAtHand() {
-	for added := true; added; {
-		added = false
+// tries every set of up to atHand upgrades, the smaller ones first, which is
+// little enough to do in any case, and goes round until nothing is added, as one
+// upgrade can make way for another. It comes last, so that nothing can make way
+// for more, unless it uses up the slots, which it reports.
+func (d *draft) closeAtHand() bool {
+	added := map[*bundle]bool{}
+	for again := d.open; len(again) > 0; {
+		clear(added)
+		for size := 1; size <= atHand; size++ {
+			for _, q := range again {
+				if q.upgraded {
+					continue
+				}
+				f, fresh := q.bundle.fit, !q.bundle.touched()
+				for _, release := range q.order {
+					if fresh && bits.OnesCount64(f.moves[q.place][release]) >= size {
+						continue // too many others cannot stay
+					}
+					if to := d.few(q.bundle, []step{{q.place, release}}, size); to != nil {
+						d.upgradeTo(q.job, to)
+						if d.count.taken == d.slots {
+							d.end = filled
+							return true
+						}
+						added[q.bundle] = true
+						break
+					}
+				}
+			}
+		}
+		// What was bought helps others only when they have to look at the slots.
+		again = nil
 		for _, q := range d.open {
-			if !q.upgraded && (d.closeAlone(q) || d.closeWithOffer(q)) {
-				added = true
+			if !q.upgraded && len(added) > 0 && (added[q.bundle] || d.slots-d.count.taken < atHand) {
+				again = append(again, q)
 			}
 		}
 	}
-}
-
-func (d *draft) closeAlone(q question) bool {
-	fit, left := q.bundle.fit, d.slots-d.count.taken
-	paid := d.paid[fit.number[q.place]]
-	for _, release := range q.order {
-		if (left > 0 || paid != nil && paid.has(release)) && fit.goes(q.place, release, q.bundle.to) {
-			d.add(q.job, release)
-			return true
-		}
-	}
 	return false
 }
 
-func (d *draft) closeWithOffer(q question) bool {
-	b := q.bundle
-	for _, o := range q.offers {
-		if !q.goals.has(o.steps[0].release) || slices.ContainsFunc(o.steps, func(s step) bool {
-			return b.to[s.place] != b.fit.running[s.place] && b.to[s.place] != s.release
-		}) {
+// few returns where a deployment ends up with the steps and what they make
+// necessary, when that is at most size upgrades, there are slots for them and
+// rule 3 allows them next to the plan. It returns nil when there is no such set.
+func (d *draft) few(b *bundle, steps []step, size int) []int {
+	f := b.fit
+	end := func(i int) (release int, given bool) {
+		for _, s := range steps {
+			if s.place == i {
+				return s.release, true
+			}
+		}
+		return b.to[i], b.to[i] != f.running[i]
+	}
+	// The packages that clash with the steps have to move as well.
+	var along [atHand]int
+	n := 0
+	for _, s := range steps {
+		if !f.part(f.root, s.place).has(s.release) {
+			return nil
+		}
+		for _, a := range f.arcs[s.place] {
+			release, given := end(a.to)
+			if a.match.of(s.release).has(release) || slices.Contains(along[:n], a.to) {
+				continue
+			}
+			if given || len(steps)+n == size {
+				return nil
+			}
+			along[n] = a.to
+			n++
+		}
+	}
+	if n == 0 {
+		to := (&offer{steps: steps}).over(b.to)
+		if d.cost(b, to) > d.slots-d.count.taken {
+			return nil
+		}
+		return to
+	}
+	for release := range f.part(f.root, along[0]).each {
+		if release == f.running[along[0]] {
 			continue
 		}
-		if to := o.over(b.to); d.cost(b, to) <= d.slots-d.count.taken && o.goesWith(b.to) {
-			d.upgradeTo(q.job, to)
-			return true
+		if to := d.few(b, append(slices.Clip(steps), step{along[0], release}), size); to != nil {
+			return to
 		}
 	}
-	return false
+	return nil
 }
 
 // question is what addWith is asked.

@@ -20,7 +20,7 @@ const (
 	// offerWork and bundleWork are how much work the search for one offer and
 	// for all those of a deployment may take, counted as in effort.
 	offerWork  = 20_000
-	bundleWork = 400_000
+	bundleWork = 100_000
 	// slotPower: a choice that takes n slots has to be worth as much as
 	// n^slotPower that take one. It is less than 1 as other choices often need
 	// some of the same slots, which then cost them nothing.

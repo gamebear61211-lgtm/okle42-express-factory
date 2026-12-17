@@ -24,7 +24,7 @@ const FIGURES = {
   open_exposures: ['open', 'summary-open-exposures'],
 };
 
-let token = null;    // the token the fleet was last opened with; kept here only
+let token = null;    // the token last opened, until it is refused; kept here only
 let latest = null;   // the AbortController of the latest read: older ones are ignored
 
 class WrongToken extends Error {}
@@ -52,6 +52,7 @@ async function get(path, headers, signal) {
 async function read(kind, withToken) {
   if (latest) latest.abort();
   const mine = latest = new AbortController();
+  token = withToken; // at once, so that Refresh never goes back to an older one
   const timers = [
     setTimeout(() => showSlow(), SLOW_AFTER),
     setTimeout(() => mine.abort(), GIVE_UP_AFTER),
@@ -72,7 +73,6 @@ async function read(kind, withToken) {
       get(`/exposures?${query}`, headers, mine.signal),
     ]);
     if (mine !== latest) return;
-    token = withToken;
     showFleet(summary, listed, ecosystem);
   } catch (failure) {
     if (mine !== latest) return;
@@ -80,7 +80,6 @@ async function read(kind, withToken) {
       token = null;
       showWrongToken('This is not the ops token, so nothing is shown. Check it and open again.');
     } else {
-      token = withToken; // Refresh tries again
       showProblem(failure);
     }
   } finally {
@@ -183,7 +182,7 @@ function showFleet(summary, listed, ecosystem) {
     byId(place).replaceChildren(tagged(element('span', '', String(summary[field])), testid));
   }
   byId('exploited-figure').classList.toggle('alarm', summary.exploited_open > 0);
-  page.readAt.textContent = `Read at ${new Date().toLocaleTimeString()}.`;
+  page.readAt.textContent = `Read at ${new Date().toLocaleTimeString('en-GB')}.`;
 
   const rows = listed.exposures;
   page.exposures.replaceChildren(...rows.map((one) => exposureRow(one, summary.day)));

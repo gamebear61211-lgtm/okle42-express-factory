@@ -47,7 +47,10 @@ func TestNoVersionClosesEverything(t *testing.T) {
 // between them, open ends, and newer releases worse than older ones.
 func randomState(rng *rand.Rand) *state {
 	s := newState(nil)
-	random := func() version { return version{0, uint32(rng.IntN(3)), uint32(rng.IntN(4))} }
+	random := func() version {
+		v, _ := parseVersion(plain, fmt.Sprintf("0.%d.%d", rng.IntN(3), rng.IntN(4)))
+		return v
+	}
 	names := []string{"a", "b", "c"}
 	for _, name := range names {
 		for range 6 {

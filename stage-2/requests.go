@@ -98,7 +98,7 @@ func (o *object) id(name string) string {
 
 func (o *object) version(name string) version {
 	s, _ := o.take(name).(string)
-	v, ok := parseVersion(s)
+	v, ok := parseVersion(plain, s)
 	if !ok {
 		o.fail("%s is not a version", name)
 	}

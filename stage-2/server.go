@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"log"
 	"net/http"
 	"net/url"
@@ -391,44 +392,53 @@ func (v *server) reset(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
-	line, err := (&record{Reset: canonical}).line()
+	next, err := newJournal(v.dir)
 	if err != nil {
 		internalError(w, err)
 		return
 	}
-	var h history
-	h.add(line)
-	v.replace(w, newState(req), line, h)
+	if err := next.append(&record{Reset: canonical}); err != nil {
+		next.discard()
+		internalError(w, err)
+		return
+	}
+	v.replace(w, newState(req), next)
 }
 
 func (v *server) load(w http.ResponseWriter, r *http.Request) {
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImport))
-	var lines []byte
+	var lines io.Reader
 	if err == nil {
 		lines, err = parseExport(raw)
-	}
-	var s *state
-	var h history
-	if err == nil {
-		s, h, _, err = replay(bytes.NewReader(lines))
 	}
 	if err != nil {
 		writeRefusal(w, invalid(err))
 		return
 	}
-	v.replace(w, s, lines, h)
-}
-
-// replace puts a whole new state in the place of the current one. Everything
-// slow happens before it takes the lock.
-func (v *server) replace(w http.ResponseWriter, s *state, lines []byte, h history) {
-	next, err := prepareJournal(v.dir, bytes.NewReader(lines), h)
+	next, err := newJournal(v.dir)
 	if err != nil {
 		internalError(w, err)
 		return
 	}
+	s, err := next.fill(lines)
+	if err != nil {
+		next.discard()
+		if failed := (*fs.PathError)(nil); errors.As(err, &failed) { // the new file, not the document
+			internalError(w, err)
+		} else {
+			writeRefusal(w, invalid(err))
+		}
+		return
+	}
+	v.replace(w, s, next)
+}
+
+// replace puts a whole new state in the place of the current one. Everything
+// slow has happened before it takes the lock.
+func (v *server) replace(w http.ResponseWriter, s *state, next *journal) {
 	v.mu.Lock()
-	if err = v.journal.replaceWith(next); err == nil {
+	err := v.journal.replaceWith(next)
+	if err == nil {
 		v.state = s
 	}
 	v.mu.Unlock()
@@ -443,5 +453,5 @@ func (v *server) export(w http.ResponseWriter) {
 	v.mu.RLock()
 	h := history{packed: v.journal.packed, tail: bytes.Clone(v.journal.tail)}
 	v.mu.RUnlock()
-	writeJSON(w, http.StatusOK, exportHistory(h))
+	writeExport(w, h)
 }

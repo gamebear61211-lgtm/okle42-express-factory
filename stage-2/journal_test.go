@@ -134,9 +134,11 @@ func TestForeignImportChangesNothing(t *testing.T) {
 		out, _ := json.Marshal(c)
 		return string(out)
 	}
-	data := document["data"].(string)
+	chunks := document["data"].([]any)
+	data := chunks[0].(string)
+	with := func(chunks ...any) string { return altered("data", chunks) }
 	for _, body := range []string{``, `null`, `{}`, `[]`, fleet, altered("format", "x"), altered("extra", 1), altered("data", nil),
-		altered("data", data[:len(data)-4]), altered("data", data[:8]+"\n"+data[8:]), altered("sha256", strings.Repeat("0", 64))} {
+		altered("data", data), with(), with(1), with(data, data), with(data, ""), with(data[:len(data)-4]), with(data[:8] + "\n" + data[8:]), altered("sha256", strings.Repeat("0", 64))} {
 		s.want(s.do("POST", "/_test/import", "", "", body), 422, "validation_failed")
 	}
 	if got, want := view(s), view(busy(t)); got != want {

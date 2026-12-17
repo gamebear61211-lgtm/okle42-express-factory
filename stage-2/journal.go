@@ -2,8 +2,6 @@ package main
 
 import (
 	"bufio"
-	"bytes"
-	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -57,10 +55,10 @@ func parseLine(line []byte) (*record, error) {
 	return rec, nil
 }
 
-// history is the journal's content, kept compressed for the export.
+// history is the journal's content, kept ready for the export.
 type history struct {
-	packed [][]byte // gzip members, never modified
-	tail   []byte   // lines not yet packed
+	packed []chunk // never modified
+	tail   []byte  // lines not yet packed
 }
 
 const packSize = 1 << 20
@@ -71,14 +69,6 @@ func (h *history) add(line []byte) {
 		h.packed = append(h.packed, pack(h.tail))
 		h.tail = h.tail[:0]
 	}
-}
-
-func pack(lines []byte) []byte {
-	var out bytes.Buffer
-	w, _ := gzip.NewWriterLevel(&out, gzip.BestSpeed) // the level is valid
-	w.Write(lines)                                    // a bytes.Buffer takes every write
-	w.Close()
-	return out.Bytes()
 }
 
 // replay builds the state a sequence of lines describes. A line that cannot be
@@ -201,27 +191,32 @@ func (j *journal) append(rec *record) error {
 	return nil
 }
 
-// prepareJournal writes lines to a new file that install can put in the place
-// of the current journal.
-func prepareJournal(dir string, lines io.Reader, h history) (*journal, error) {
+// newJournal makes an empty journal beside the current one, for replaceWith.
+func newJournal(dir string) (*journal, error) {
 	f, err := os.CreateTemp(dir, "replacement-*")
 	if err != nil {
 		return nil, err
 	}
-	size, err := io.Copy(f, lines)
-	if err != nil {
-		f.Close()
-		os.Remove(f.Name())
-		return nil, err
-	}
-	return &journal{path: f.Name(), file: f, size: size, history: h}, nil
+	return &journal{path: f.Name(), file: f}, nil
+}
+
+// discard removes a new journal that will not be used.
+func (j *journal) discard() {
+	j.file.Close()
+	os.Remove(j.path)
+}
+
+// fill copies lines into a new journal and returns the state they describe.
+func (j *journal) fill(lines io.Reader) (*state, error) {
+	s, h, size, err := replay(io.TeeReader(lines, j.file))
+	j.history, j.size = h, size
+	return s, err
 }
 
 // replaceWith puts a prepared journal in the place of this one, all or nothing.
 func (j *journal) replaceWith(next *journal) error {
 	if err := os.Rename(next.path, j.path); err != nil {
-		next.file.Close()
-		os.Remove(next.path)
+		next.discard()
 		return err
 	}
 	j.file.Close()

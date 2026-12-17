@@ -252,6 +252,7 @@ func TestImportFromStage1(t *testing.T) {
 		strings.Replace(string(document), stage1Format, exportFormat, 1),
 		strings.Replace(again, exportFormat, stage1Format, 1),
 		strings.Replace(string(document), stage1Format, "exposure-journal-3", 1),
+		strings.Replace(string(document), "H4sI", "H4sJ", 1),
 	} {
 		b.want(b.do("POST", "/_test/import", "", "", altered), 422, "validation_failed")
 	}

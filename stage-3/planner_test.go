@@ -490,20 +490,24 @@ func TestPickChoices(t *testing.T) {
 // Of the releases that were bought, every deployment goes to the one that saves
 // it most, and to the newest of equals.
 func TestTakeBestOfBought(t *testing.T) {
-	a, b := &job{deployment: &deployment{ID: "a"}}, &job{deployment: &deployment{ID: "b"}}
-	id := packageID{heron, "libz"}
-	o := &outlook{}
+	s, id := newState(nil), packageID{heron, "libz"}
 	for _, text := range []string{"1.0", "1.1", "1.2"} {
-		o.releases = append(o.releases, release{version: parsed(t, heron, text)})
+		s.addRelease(id, parsed(t, heron, text), nil)
 	}
+	o := &outlook{releases: s.releases[id]}
+	jobOf := func(name string) *job {
+		d := &deployment{ID: name, running: running{Packages: []installed{{id, o.releases[0].version}}}}
+		j := &job{deployment: d, outlook: o}
+		j.bundle = &bundle{deployment: d, fit: d.fitOf(s.requirementTable()), jobs: []*job{j}}
+		return j
+	}
+	a, b := jobOf("a"), jobOf("b")
 	older := choiceOf(id, 1, map[*job]float64{a: 9, b: 5}, a, b)
 	newer := choiceOf(id, 2, map[*job]float64{a: 9, b: 4}, a, b)
 	for _, bought := range [][]*choice{{older, newer}, {newer, older}} {
-		for _, c := range bought {
-			c.group.outlook = o
-		}
-		d := &draft{count: newSlotCount(), slots: 2}
-		a.goes, b.goes = nil, nil
+		a.goes, b.goes, a.upgraded, b.upgraded = nil, nil, false, false
+		a.bundle.to, b.bundle.to = []int{0}, []int{0}
+		d := &draft{count: newSlotCount(), slots: 2, paid: make([]releaseSet, 1)}
 		d.take(bought)
 		got := map[string]string{}
 		for _, u := range d.upgrades {
@@ -567,7 +571,8 @@ func TestAwaitedFixWaits(t *testing.T) {
 		for k := range prices {
 			prices[k] = price
 		}
-		choices := todaysChoices(findGroups(s.v.state, 0), prices)
+		groups, _ := findGroups(s.v.state, 0)
+		choices := todaysChoices(groups, prices)
 		if len(choices) != 1 || len(choices[0].takers) != 1 {
 			t.Fatalf("%d choices, want 1 for 1 deployment", len(choices))
 		}

@@ -71,6 +71,8 @@ type deployment struct {
 	pastSettings past[settings]
 	pastRunning  past[running]
 	closed       []closedExposure // by closedDay
+
+	fit *fit // kept from the last plan while it still applies; see fitOf
 }
 
 // deploymentRecord is how answers show a deployment.
@@ -150,6 +152,8 @@ type state struct {
 	byPackage   map[packageID][]*advisory
 	planned     map[int64]int64 // the slots of each day that has a plan
 	answers     map[answerKey]answer
+
+	table *requirementTable // kept from the last plan while it still applies
 }
 
 func newState(r *resetRequest) *state {
@@ -218,7 +222,13 @@ func (s *state) released(id packageID, v version) *release {
 
 func (s *state) addRelease(id packageID, v version, requires []requirement) {
 	i, _ := findRelease(s.releases[id], v)
+	s.table = nil
 	s.releases[id] = slices.Insert(s.releases[id], i, release{packageID: id, version: v, requires: requires})
+}
+
+func (s *state) yank(id packageID, v version) {
+	s.table = nil
+	s.released(id, v).yanked = true
 }
 
 // addAdvisory publishes an advisory and opens its exposures.
@@ -265,7 +275,7 @@ func (s *state) scan(d *deployment, packages []installed, day int64) {
 		}
 	}
 	d.pastRunning.replace(d.running, day)
-	d.running, d.open = now, open
+	d.running, d.open, d.fit = now, open, nil
 }
 
 // resolve finds the releases a scan reported: the requirements between them give

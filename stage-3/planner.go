@@ -26,9 +26,10 @@ import (
 //  4. Today goes to the choices whose jobs together lose most by waiting for
 //     the later days their group would use.
 //  5. Whoever can take a choice that was bought takes it, unless it is expected
-//     to weigh more than what runs.
-//  6. Slots that are left go to whatever else would close an open exposure
-//     (rule 4 of §1).
+//     to weigh more than what runs. When requirements rule out what a deployment
+//     would take, each of its upgrades brings the others it needs, or is dropped.
+//  6. Slots that are left go to whatever else would close an open exposure, with
+//     the upgrades that it needs (rule 4 of §1).
 
 const (
 	// horizon is how many days ahead the planner weighs. It is more than a week,
@@ -49,7 +50,15 @@ const (
 	// maxTargets is how many releases the planner compares for one job, the
 	// most promising first. It keeps a package with thousands of them cheap.
 	maxTargets = 8
+	// longSearch is how many steps a pool may take for one answer. When it takes
+	// more, it is not asked again in this plan.
+	longSearch = 2000
 )
+
+// shortSearch is how many steps the searches of a plan may take without finding
+// anything before they ask the pools first. It changes how long a plan takes and
+// never what is in it, and is a variable for the tests.
+var shortSearch = 100
 
 type upgrade struct {
 	DeploymentID string `json:"deployment_id"`
@@ -90,9 +99,9 @@ func (c *slotCount) add(id packageID, v version) {
 // slots only, and goes through everything in a fixed order, so the same
 // question always has the same answer.
 func plan(s *state, day int64, slots int) []upgrade {
-	groups := findGroups(s, day)
+	groups, bundles := findGroups(s, day)
 	price := dayPrices(groups, futureSlots(s, day, slots))
-	d := &draft{upgrades: []upgrade{}, count: newSlotCount(), slots: slots}
+	d := &draft{bundles: bundles, upgrades: []upgrade{}, count: newSlotCount(), slots: slots, paid: make([]releaseSet, len(s.requirementTable().releases))}
 	d.take(pickChoices(todaysChoices(groups, price), slots))
 	d.closeRest(groups)
 	return d.upgrades
@@ -249,9 +258,35 @@ func (o *outlook) targets(running int) []int {
 	return targets
 }
 
+// bundle is the jobs of one deployment, whose upgrades have to go together.
+type bundle struct {
+	deployment *deployment
+	fit        *fit
+	jobs       []*job // by package, nil when there is nothing to upgrade to
+
+	// What the plan has for the deployment so far.
+	to     []int      // the release each package ends up on
+	sets   releaseSet // what can still be added to that, when search is not nil
+	short  bool       // some of it is out of sets only for want of slots
+	search *search
+	pool   *pool
+}
+
+// pool is the bundles of the deployments that run the same packages, while the
+// plan has nothing for them.
+type pool struct {
+	sets    releaseSet // what the plan can still add to some of them
+	reached releaseSet // what the search found upgrades for
+	search  *search    // nil when there is one bundle only
+	short   bool       // as in bundle
+}
+
 // job is a package of a deployment that has newer releases to go to.
 type job struct {
 	deployment *deployment
+	bundle     *bundle
+	place      int // in the bundle
+	outlook    *outlook
 	running    int
 	late       []int
 	days       []int // the days of the horizon on which a plan may upgrade it
@@ -308,7 +343,7 @@ func inParallel(n int, do func(i int)) {
 }
 
 // findGroups makes the groups, in the order of their first deployment.
-func findGroups(s *state, day int64) []*group {
+func findGroups(s *state, day int64) ([]*group, []*bundle) {
 	known := map[packageID]int{} // where a package's outlook is
 	var ids []packageID
 	for _, d := range s.order {
@@ -322,7 +357,8 @@ func findGroups(s *state, day int64) []*group {
 	outlooks := make([]*outlook, len(ids))
 	inParallel(len(ids), func(i int) { outlooks[i] = newOutlook(s, ids[i], day) })
 
-	jobs := make([][]*job, len(s.order)) // by deployment, then by package, with nils
+	table := s.requirementTable()
+	bundles := make([]*bundle, len(s.order))
 	inParallel(len(s.order), func(i int) {
 		d := s.order[i]
 		var days []int
@@ -335,16 +371,24 @@ func findGroups(s *state, day int64) []*group {
 			return
 		}
 		fixDays := fixDays(d, len(s.advisories))
-		jobs[i] = make([]*job, len(d.Packages))
+		b := &bundle{deployment: d, fit: d.fitOf(table), jobs: make([]*job, len(d.Packages))}
+		b.to = slices.Clone(b.fit.running)
+		bundles[i] = b
 		for n, p := range d.Packages {
-			jobs[i][n] = newJob(outlooks[known[p.packageID]], d, p.Version, fixDays, days, day)
+			if j := newJob(outlooks[known[p.packageID]], d, p.Version, fixDays, days, day); j != nil {
+				j.bundle, j.place = b, n
+				b.jobs[n] = j
+			}
 		}
 	})
 
 	var groups []*group
 	sharing := make([]*group, len(ids))
 	for i, d := range s.order {
-		for n, j := range jobs[i] {
+		if bundles[i] == nil {
+			continue
+		}
+		for n, j := range bundles[i].jobs {
 			if j == nil {
 				continue
 			}
@@ -361,12 +405,12 @@ func findGroups(s *state, day int64) []*group {
 			g.jobs = append(g.jobs, j)
 		}
 	}
-	return groups
+	return groups, slices.DeleteFunc(bundles, func(b *bundle) bool { return b == nil })
 }
 
 // newJob returns nil when there is nothing to upgrade to.
 func newJob(o *outlook, d *deployment, runs version, fixDays []int64, days []int, day int64) *job {
-	j := &job{deployment: d, running: o.index(runs), days: days}
+	j := &job{deployment: d, outlook: o, running: o.index(runs), days: days}
 	j.targets = o.targets(j.running)
 	if len(j.targets) == 0 {
 		return nil
@@ -703,47 +747,253 @@ func (q *choiceQueue) Pop() any {
 
 // draft is a plan in the making.
 type draft struct {
+	bundles  []*bundle
 	upgrades []upgrade
 	count    *slotCount
 	slots    int
+	// paid is the releases of shared packages that have a slot, by the package's
+	// number in the requirement table.
+	paid []releaseSet
+	// vain counts the steps of searches that had no answer.
+	vain int
 }
 
-func (d *draft) add(g *group, j *job, target int) {
-	v := g.outlook.releases[target].version
-	d.upgrades = append(d.upgrades, upgrade{j.deployment.ID, g.id, v})
-	d.count.add(g.id, v)
+func (d *draft) add(j *job, target int) {
+	release := &j.outlook.releases[target]
+	d.upgrades = append(d.upgrades, upgrade{j.deployment.ID, release.packageID, release.version})
+	d.count.add(release.packageID, release.version)
+	if release.Ecosystem != plain {
+		paid := &d.paid[j.bundle.fit.number[j.place]]
+		if *paid == nil {
+			*paid = make(releaseSet, wordsFor(len(j.outlook.releases)))
+		}
+		paid.add(target)
+	}
 	j.upgraded = true
+	j.bundle.to[j.place] = target
 }
 
 // take gives every job the best of the choices that were bought, the newest of
 // equals, but none that is expected to weigh more than what runs.
 func (d *draft) take(bought []*choice) {
+	var bundles []*bundle // of the takers, each once
+	seen := map[*bundle]bool{}
 	for _, c := range bought {
 		for _, t := range c.takers {
 			if t.saved >= 0 && (t.job.goes == nil || t.saved > t.job.saves || t.saved == t.job.saves && c.target > t.job.goes.target) {
 				t.job.goes, t.job.saves = c, t.saved
 			}
+			if !seen[t.job.bundle] {
+				seen[t.job.bundle] = true
+				bundles = append(bundles, t.job.bundle)
+			}
 		}
 	}
-	takers := 0
-	for _, c := range bought {
-		takers += len(c.takers)
+	whole := map[*bundle]bool{} // those that can take all they want
+	for _, b := range bundles {
+		to := slices.Clone(b.fit.running)
+		for i, j := range b.jobs {
+			if j != nil && j.goes != nil {
+				to[i] = j.goes.target
+			}
+		}
+		whole[b] = b.fit.allows(to)
 	}
-	d.upgrades = slices.Grow(d.upgrades, takers)
 	for _, c := range bought {
 		for _, t := range c.takers {
-			if t.job.goes == c {
-				d.add(c.group, t.job, c.target)
+			if t.job.goes == c && whole[t.job.bundle] {
+				d.add(t.job, c.target)
+			}
+		}
+	}
+	for _, c := range bought {
+		for _, t := range c.takers {
+			if t.job.goes == c && !t.job.upgraded {
+				goal := make(releaseSet, wordsFor(len(t.job.outlook.releases)))
+				goal.add(c.target)
+				d.addWith(t.job, goal, nil)
 			}
 		}
 	}
 }
 
+// addWith upgrades a job to one of the releases in goals, together with the
+// other upgrades of the deployment that requirements want with it, when there
+// are such upgrades and the slots for them. It tries the goals in order.
+func (d *draft) addWith(j *job, goals releaseSet, order []int) {
+	b := j.bundle
+	if b.search == nil {
+		b.search = newSearch(b.fit)
+		b.sets = slices.Clone(b.fit.root)
+		b.pin()
+	}
+	d.look(b.search)
+	b.search.order = func(i int, set releaseSet) []int {
+		if i == j.place && order != nil {
+			return slices.DeleteFunc(slices.Clone(order), func(r int) bool { return !set.has(r) })
+		}
+		return d.order(b.jobs[i], set)
+	}
+	slots := d.slots - d.count.taken
+	fresh := slices.Equal(b.to, b.fit.running) // the plan has nothing for it yet
+	var to []int
+	short := false
+	for asking := !fresh || b.fit.reaches(j.place, goals); asking; {
+		pooled := fresh && d.vain > shortSearch
+		if pooled && d.poolOf(b).rulesOut(d, j.place, goals, slots) {
+			short = b.pool.short
+			break
+		}
+		b.search.limit = math.MaxInt
+		if fresh && !pooled {
+			b.search.limit = shortSearch - d.vain
+		}
+		to = b.search.find(b.sets, j.place, goals, slots)
+		short = b.search.short
+		if to == nil {
+			d.vain += b.search.steps
+		}
+		asking = b.search.gaveUp()
+	}
+	if to == nil {
+		// Nothing that this plan still adds can change that, as closeRest says, so
+		// no later search has to look at these releases.
+		b.search.ruleOut(b.sets, j.place, goals)
+		b.short = b.short || short
+		if !b.short && fresh && b.fit.reaches(j.place, goals) {
+			b.fit.ruleOut(j.place, goals)
+		}
+		return
+	}
+	d.add(j, to[j.place])
+	for i, release := range to {
+		if release != b.to[i] {
+			d.add(b.jobs[i], release)
+		}
+	}
+	b.pin()
+}
+
+// look gives a search the slots that are taken so far.
+func (d *draft) look(w *search) {
+	if w.paid == nil {
+		w.paid = make([]releaseSet, len(w.fit.number))
+	}
+	for i, number := range w.fit.number {
+		w.paid[i] = d.paid[number]
+	}
+}
+
+// poolOf returns the pool of a bundle, and makes it for all its bundles when it
+// is the first to ask.
+func (d *draft) poolOf(b *bundle) *pool {
+	if b.pool != nil {
+		return b.pool
+	}
+	var fits []*fit
+	p := &pool{}
+	for _, other := range d.bundles {
+		if slices.Equal(other.fit.number, b.fit.number) {
+			other.pool = p
+			fits = append(fits, other.fit)
+		}
+	}
+	if len(fits) == 1 {
+		return p
+	}
+	p.search = newSearch(poolFits(fits))
+	p.search.limit = longSearch
+	p.search.done = make([]bool, len(b.jobs))
+	p.search.order = func(_ int, set releaseSet) []int { return slices.Collect(set.each) }
+	p.sets = slices.Clone(p.search.fit.root)
+	p.reached = make(releaseSet, len(p.sets))
+	return p
+}
+
+// rulesOut reports whether no bundle of the pool can go to one of the goals, as
+// far as the pool can tell. Each question is searched once.
+func (p *pool) rulesOut(d *draft, i int, goals releaseSet, slots int) bool {
+	if p.search == nil {
+		return false
+	}
+	set, reached := p.search.fit.part(p.sets, i), p.search.fit.part(p.reached, i)
+	wide := make(releaseSet, len(set)) // the running release can take a word more
+	copy(wide, goals)
+	open := false
+	for n := range wide {
+		open = open || set[n]&wide[n] != 0
+		if reached[n]&wide[n] != 0 {
+			return false
+		}
+	}
+	if !open {
+		return true
+	}
+	if p.search.gaveUp() {
+		return false
+	}
+	d.look(p.search)
+	to := p.search.find(p.sets, i, wide, slots)
+	if to != nil {
+		reached.add(to[i])
+	}
+	if to != nil || p.search.gaveUp() {
+		return false
+	}
+	p.search.ruleOut(p.sets, i, wide)
+	p.short = p.short || p.search.short
+	return true
+}
+
+// pin takes what the plan has for the deployment as given in its sets.
+func (b *bundle) pin() {
+	b.search.done = make([]bool, len(b.to))
+	for i, release := range b.to {
+		if release != b.fit.running[i] {
+			b.search.done[i] = true
+			set := b.fit.part(b.sets, i)
+			if set.count() > 1 {
+				clear(set)
+				set.add(release)
+				b.search.changed(i)
+			}
+		}
+	}
+	b.search.settle(b.sets) // never fails: rule 3 allows what is in the plan
+}
+
+// order lists the releases of a set for a job that has to move along: first the
+// one it goes to anyway, then those that have a slot, then the most promising.
+func (d *draft) order(j *job, set releaseSet) []int {
+	paid := d.paid[j.bundle.fit.number[j.place]]
+	rank := func(release int) int {
+		switch {
+		case j.goes != nil && j.goes.target == release:
+			return 0
+		case paid != nil && paid.has(release):
+			return 1
+		}
+		return 2
+	}
+	var list []int
+	for _, release := range j.outlook.promising {
+		if set.has(release) {
+			list = append(list, release)
+		}
+	}
+	slices.SortStableFunc(list, func(a, b int) int { return cmp.Compare(rank(a), rank(b)) })
+	return list
+}
+
 // closeRest fills the slots that are left with upgrades that close an open
 // exposure although today is not the day for them. Rule 4 of §1 wants them.
+//
+// One look at each job is enough: whatever the plan adds later, for the same
+// deployment or another, takes at least as many slots as it can spare a set of
+// upgrades that did not fit now, and a set that goes with later upgrades of the
+// deployment could have been added together with them now.
 func (d *draft) closeRest(groups []*group) {
 	for _, g := range groups {
-		o := g.outlook
 		for _, j := range g.jobs {
 			if d.count.taken == d.slots {
 				return
@@ -751,16 +1001,17 @@ func (d *draft) closeRest(groups []*group) {
 			if !j.today() || j.upgraded {
 				continue
 			}
-			if target := o.closing(j); target >= 0 {
-				d.add(g, j, target)
+			if goals, order := g.outlook.closing(j); goals != nil {
+				d.addWith(j, goals, order)
 			}
 		}
 	}
 }
 
-// closing finds the release that is expected to weigh least among those that
-// close an open exposure of the job, or -1.
-func (o *outlook) closing(j *job) int {
+// closing finds the releases that close an open exposure of the job, or nil. In
+// order are first the one that is expected to weigh least among the most
+// promising, then the others.
+func (o *outlook) closing(j *job) (goals releaseSet, order []int) {
 	var closable []*threat // the open exposures that some newer release closes
 	for i := range o.threats {
 		if t := &o.threats[i]; t.covers[j.running] && t.lastClear > j.running {
@@ -768,19 +1019,24 @@ func (o *outlook) closing(j *job) int {
 		}
 	}
 	if len(closable) == 0 {
-		return -1
+		return nil, nil
 	}
-	best, bestWeight, compared := -1, 0.0, 0
+	goals = make(releaseSet, wordsFor(len(o.releases)))
+	best, bestWeight := 0, 0.0
 	for _, target := range o.promising {
 		if target <= j.running || !slices.ContainsFunc(closable, func(t *threat) bool { return !t.covers[target] }) {
 			continue
 		}
-		if w := o.weight(target, 0, j.late); best < 0 || w < bestWeight {
-			best, bestWeight = target, w
+		if len(order) < maxTargets {
+			if w := o.weight(target, 0, j.late); len(order) == 0 || w < bestWeight {
+				best, bestWeight = len(order), w
+			}
 		}
-		if compared++; compared == maxTargets {
-			break
-		}
+		goals.add(target)
+		order = append(order, target)
 	}
-	return best
+	first := order[best]
+	copy(order[1:], order[:best])
+	order[0] = first
+	return goals, order
 }

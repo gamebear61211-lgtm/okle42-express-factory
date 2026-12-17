@@ -251,7 +251,7 @@ func (r *yankRequest) prepare(s *state, _ string) (int, any, *refusal) {
 	return http.StatusOK, map[string]any{"yank": yankRecord{r.id(), release.version, r.Day}}, nil
 }
 
-func (r *yankRequest) apply(s *state) { s.released(r.id(), r.Version).yanked = true }
+func (r *yankRequest) apply(s *state) { s.yank(r.id(), r.Version) }
 
 // --- POST /advisories
 

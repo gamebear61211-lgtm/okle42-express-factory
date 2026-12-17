@@ -122,6 +122,7 @@ func newDraft(s *state, day int64, slots int) *draft {
 	if d.closeRest(groups); d.count.taken > bought {
 		d.ride(groups, left)
 	}
+	d.closeAtHand()
 	return d
 }
 
@@ -732,8 +733,10 @@ type draft struct {
 	// work is what the searches may still do, and vain is what they did without
 	// finding anything.
 	work, vain int
-	// end tells how the slots that were left went.
-	end ending
+	// end tells how the slots that were left went, and open is what is left to
+	// close when that is unsettled.
+	end  ending
+	open []question
 }
 
 func (d *draft) add(j *job, target int) {
@@ -998,7 +1001,8 @@ func (d *draft) order(j *job, set releaseSet) []int {
 // deployment could have been added together with them now.
 //
 // Where the answers take too much work the plan uses all its slots for something
-// else, which meets rule 4 as well, and only if that fails it works on.
+// else, which meets rule 4 as well, and only if that fails it works on. What is
+// still open after that is left to closeAtHand.
 func (d *draft) closeRest(groups []*group) {
 	if d.count.taken == d.slots {
 		return
@@ -1025,7 +1029,52 @@ func (d *draft) closeRest(groups []*group) {
 	d.end = settledLate
 	if open, _ = d.settle(open, depth); len(open) > 0 && !d.fill(groups) {
 		d.end = unsettled
+		d.open = open
 	}
+}
+
+// closeAtHand is for what the searches left open when they ran out of work. It
+// needs no search: it upgrades each job alone where rule 3 allows that and there
+// is a slot, or with an offer that goes with the plan, and goes round until
+// nothing is added, as one upgrade can make way for another. It comes last, so
+// that nothing can make way for more.
+func (d *draft) closeAtHand() {
+	for added := true; added; {
+		added = false
+		for _, q := range d.open {
+			if !q.upgraded && (d.closeAlone(q) || d.closeWithOffer(q)) {
+				added = true
+			}
+		}
+	}
+}
+
+func (d *draft) closeAlone(q question) bool {
+	fit, left := q.bundle.fit, d.slots-d.count.taken
+	paid := d.paid[fit.number[q.place]]
+	for _, release := range q.order {
+		if (left > 0 || paid != nil && paid.has(release)) && fit.goes(q.place, release, q.bundle.to) {
+			d.add(q.job, release)
+			return true
+		}
+	}
+	return false
+}
+
+func (d *draft) closeWithOffer(q question) bool {
+	b := q.bundle
+	for _, o := range q.offers {
+		if !q.goals.has(o.steps[0].release) || slices.ContainsFunc(o.steps, func(s step) bool {
+			return b.to[s.place] != b.fit.running[s.place] && b.to[s.place] != s.release
+		}) {
+			continue
+		}
+		if to := o.over(b.to); d.cost(b, to) <= d.slots-d.count.taken && o.goesWith(b.to) {
+			d.upgradeTo(q.job, to)
+			return true
+		}
+	}
+	return false
 }
 
 // question is what addWith is asked.

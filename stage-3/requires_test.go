@@ -1,9 +1,11 @@
 package main
 
 import (
+	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
+	"os"
 	"slices"
 	"testing"
 )
@@ -188,6 +190,101 @@ func closers(s *state, d *deployment, day int64, planned []upgrade, slots int) m
 	return closed
 }
 
+// single returns an upgrade of a deployment that rule 3 allows next to a plan and
+// that closes an open exposure, or nil.
+func single(s *state, d *deployment, day int64, planned []upgrade) *upgrade {
+	var own []upgrade
+	for _, u := range planned {
+		if u.DeploymentID == d.ID {
+			own = append(own, u)
+		}
+	}
+	for _, e := range d.open {
+		id := e.advisory.packageID
+		if slices.ContainsFunc(own, func(u upgrade) bool { return u.packageID == id }) {
+			continue
+		}
+		for _, r := range s.releases[id] {
+			u := upgrade{d.ID, id, r.version}
+			if !e.advisory.covers(r.version) && rule3(s, d, day, append(slices.Clip(own), u)) {
+				return &u
+			}
+		}
+	}
+	return nil
+}
+
+// A fleet of the Checker's, with dense requirements, on which the searches run out
+// of work long before the slots do. Upgrades that need no search must not be left
+// out then (rule 4).
+func TestNoSingleUpgradeIsLeftOut(t *testing.T) {
+	file, err := os.Open("testdata/hard-fleet.json.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	unzipped, err := gzip.NewReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		Packages   []string
+		Releases   [][]int // package, version, and for each requirement a package and the two ends
+		Advisories [][]any // id, package, the version that fixes it, severity
+		Runs       [][][2]int
+	}
+	if err := json.NewDecoder(unzipped).Decode(&f); err != nil {
+		t.Fatal(err)
+	}
+	s := newState(nil)
+	id := func(p int) packageID { return packageID{wren, f.Packages[p]} }
+	end := func(v int) *version { // 0 is an open end
+		if v == 0 {
+			return nil
+		}
+		x := parsed(t, wren, fmt.Sprintf("%d.0.0", v))
+		return &x
+	}
+	for _, r := range f.Releases {
+		var requires []requirement
+		for i := 2; i < len(r); i += 3 {
+			requires = append(requires, requirement{f.Packages[r[i]], versionRange{end(r[i+1]), end(r[i+2])}})
+		}
+		s.addRelease(id(r[0]), *end(r[1]), requires)
+	}
+	for _, a := range f.Advisories {
+		s.addAdvisory(&advisory{ID: a[0].(string), packageID: id(int(a[1].(float64))),
+			Ranges: []versionRange{{Fixed: end(int(a[2].(float64)))}}, Severity: int64(a[3].(float64)), Likelihood: 100})
+	}
+	for i, runs := range f.Runs {
+		d := &deployment{ID: fmt.Sprintf("d%03d", i), settings: settings{int64(1 + i%5), []int64{0, 1, 2, 3, 4, 5, 6}}}
+		s.deployments[d.ID], s.order = d, append(s.order, d)
+		var list []installed
+		for _, r := range runs {
+			list = append(list, installed{id(r[0]), *end(r[1])})
+		}
+		s.scan(d, list, 0)
+	}
+	d := newDraft(s, 0, 1000)
+	if d.end != unsettled || d.count.taken >= 1000 {
+		t.Fatalf("it ends as %d with %d slots, so this shows nothing", d.end, d.count.taken)
+	}
+	for _, e := range s.order {
+		if u := single(s, e, 0, d.upgrades); u != nil {
+			t.Errorf("%v is left out of %d upgrades", *u, len(d.upgrades))
+		}
+		var own []upgrade
+		for _, u := range d.upgrades {
+			if u.DeploymentID == e.ID {
+				own = append(own, u)
+			}
+		}
+		if !rule3(s, e, 0, own) {
+			t.Errorf("rule 3 does not allow %v", own)
+		}
+	}
+}
+
 // Rules 3 and 4 with requirements, checked by trying everything.
 func TestPlansKeepRequirements(t *testing.T) {
 	defer func(e effort) { efforts = e }(efforts)
@@ -236,6 +333,11 @@ func TestPlansKeepRequirements(t *testing.T) {
 				if !rule3(s, e, day, own[i:i+1]) {
 					bundles++
 					break
+				}
+			}
+			if taken < slots && d.end == unsettled {
+				if u := single(s, e, day, upgrades); u != nil {
+					t.Fatalf("seed %d: %d of %d slots taken, and %v alone would close an exposure", seed, taken, slots, *u)
 				}
 			}
 			if taken == slots || d.end == unsettled {

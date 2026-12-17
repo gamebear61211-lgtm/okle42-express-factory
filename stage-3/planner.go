@@ -68,7 +68,7 @@ type effort struct {
 }
 
 // efforts is a variable for the tests.
-var efforts = effort{take: 10_000_000, close: 20_000_000, last: 60_000_000, first: 300_000, alone: 100_000}
+var efforts = effort{take: 10_000_000, close: 20_000_000, last: 40_000_000, first: 300_000, alone: 100_000}
 
 type upgrade struct {
 	DeploymentID string `json:"deployment_id"`

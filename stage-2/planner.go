@@ -38,10 +38,10 @@ const (
 	exploitedFactor = 10
 	overdueFactor   = 5
 	// priceRounds bounds the search for prices. It usually settles sooner.
-	priceRounds = 30
+	priceRounds = 20
 	// maxTargets is how many releases the planner compares for one job, the
 	// most promising first. It keeps a package with thousands of them cheap.
-	maxTargets = 32
+	maxTargets = 8
 )
 
 type upgrade struct {
@@ -144,20 +144,30 @@ func newOutlook(s *state, id packageID, day int64) *outlook {
 	for i, a := range s.byPackage[id] {
 		t := &o.threats[i]
 		*t = threat{advisory: a, covers: make([]bool, len(o.releases)), lastClear: -1}
+		for _, r := range a.Ranges { // the releases are in order, so a range is a run of them
+			first, end := 0, len(o.releases)
+			if r.Introduced != nil {
+				first, _ = findRelease(o.releases, *r.Introduced)
+			}
+			if r.Fixed != nil {
+				end, _ = findRelease(o.releases, *r.Fixed)
+				t.awaitsFix = t.awaitsFix || first <= newest && end > newest
+			}
+			for j := first; j < end; j++ {
+				t.covers[j] = true
+			}
+		}
 		for k := range horizon {
 			t.before[k+1] = t.before[k] + float64(a.Severity)*expectedFactor(a, day, k)
 		}
 		weight := t.from(0, lateFrom(day+daysToFix(a.Severity), day))
 		for j, r := range o.releases {
-			if t.covers[j] = a.covers(r.version); t.covers[j] {
+			if t.covers[j] {
 				asNew[j] += weight
 			} else if !r.yanked {
 				t.lastClear = j
 			}
 		}
-		t.awaitsFix = slices.ContainsFunc(a.Ranges, func(r versionRange) bool {
-			return r.Fixed != nil && r.contains(o.releases[newest].version)
-		})
 	}
 	for j, r := range o.releases {
 		if !r.yanked {
@@ -177,12 +187,13 @@ func (o *outlook) index(v version) int {
 
 // lateness is lateFrom for a deployment's exposure to each threat: the open
 // one, or the one that an upgrade today would open.
-func (o *outlook) lateness(d *deployment, day int64) []int {
+func (o *outlook) lateness(d *deployment, running int, day int64) []int {
 	late := make([]int, len(o.threats))
 	for i := range o.threats {
 		a := o.threats[i].advisory
 		fixBy := day + daysToFix(a.Severity)
-		if j, open := d.openAdvisory(a.ID); open {
+		if o.threats[i].covers[running] { // then it is open
+			j, _ := d.openAdvisory(a.ID)
 			fixBy = d.open[j].fixBy
 		}
 		late[i] = lateFrom(fixBy, day)
@@ -205,7 +216,7 @@ func (o *outlook) weight(release, k int, late []int) float64 {
 // targets lists the releases to compare for a job: those newer than the running
 // one, the most promising first.
 func (o *outlook) targets(running int) []int {
-	var targets []int
+	targets := make([]int, 0, maxTargets)
 	for _, j := range o.promising {
 		if j > running {
 			if targets = append(targets, j); len(targets) == maxTargets {
@@ -225,7 +236,8 @@ type job struct {
 	targets    []int
 	// saved[i] is the expected weight saved by going to targets[i] today.
 	saved []float64
-	// gain[k] is the same for going to the best target on day k.
+	best  int // of targets, the one that saves most
+	// gain[k] is the weight saved by going to the best target on day k.
 	gain [horizon]float64
 	// followUp[k] is what upgrading on day k to a fix that is still awaited is
 	// expected to save on top, for k of 1 and more.
@@ -290,18 +302,18 @@ func newJob(o *outlook, d *deployment, runs version, days []int, day int64) *job
 	if len(j.targets) == 0 {
 		return nil
 	}
-	j.late = o.lateness(d, day)
+	j.late = o.lateness(d, j.running, day)
 	criticality := float64(d.Criticality)
 	now := o.weight(j.running, 0, j.late)
-	best := 0
+	j.saved = make([]float64, len(j.targets))
 	for i, target := range j.targets {
-		j.saved = append(j.saved, criticality*(now-o.weight(target, 0, j.late)))
-		if j.saved[i] > j.saved[best] {
-			best = i
+		j.saved[i] = criticality * (now - o.weight(target, 0, j.late))
+		if j.saved[i] > j.saved[j.best] {
+			j.best = i
 		}
 	}
 	for _, k := range days {
-		j.gain[k] = criticality * (o.weight(j.running, k, j.late) - o.weight(j.targets[best], k, j.late))
+		j.gain[k] = criticality * (o.weight(j.running, k, j.late) - o.weight(j.targets[j.best], k, j.late))
 		for i := range o.threats {
 			if t := &o.threats[i]; k > 0 && t.awaitsFix && t.covers[j.running] {
 				j.followUp[k] += criticality * t.from(k, j.late[i])
@@ -344,13 +356,19 @@ func dayPrices(groups []*group, capacity []int) []float64 {
 				}
 			}
 		}
+		settled := true
 		for k, b := range bids {
 			clearing := 0.0
 			if len(b) > capacity[k] {
 				clearing = nthLargest(b, capacity[k])
 			}
 			// Going half the way keeps days from trading places for ever.
-			price[k] += (clearing - price[k]) / 2
+			step := (clearing - price[k]) / 2
+			price[k] += step
+			settled = settled && math.Abs(step) <= price[k]/1000
+		}
+		if settled {
+			break
 		}
 	}
 	return price
@@ -497,6 +515,11 @@ func todaysChoices(groups []*group, price []float64) []*choice {
 					wait = max(wait, j.gain[k]+j.followUp[k]-price[k])
 				}
 				wait -= second
+			}
+			if !g.shared() { // a slot of its own is best spent on the best target
+				choices = append(choices, &choice{group: g, target: j.targets[j.best],
+					takers: []taker{{j, j.saved[j.best], j.saved[j.best] - wait}}})
+				continue
 			}
 			for i, target := range j.targets {
 				c := byTarget[target]

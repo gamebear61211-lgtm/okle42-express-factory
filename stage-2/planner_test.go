@@ -212,6 +212,37 @@ func TestSameQuestionSamePlan(t *testing.T) {
 	}
 }
 
+func TestOutlookCovers(t *testing.T) {
+	waiting := 0
+	for seed := range uint64(500) {
+		s := randomState(t, rand.New(rand.NewPCG(seed, 3)))
+		for id, releases := range s.releases {
+			newest := releases[len(releases)-1].version
+			for _, x := range newOutlook(s, id, 0).threats {
+				lastClear := -1
+				for j, r := range releases {
+					if x.covers[j] != x.advisory.covers(r.version) {
+						t.Fatalf("seed %d: %s covers %v %s: %v", seed, x.advisory.ID, id, r.version, x.covers[j])
+					}
+					if !x.covers[j] && !r.yanked {
+						lastClear = j
+					}
+				}
+				awaits := slices.ContainsFunc(x.advisory.Ranges, func(r versionRange) bool { return r.Fixed != nil && r.contains(newest) })
+				if x.lastClear != lastClear || x.awaitsFix != awaits {
+					t.Fatalf("seed %d: %s: last clear %d, awaits a fix %v", seed, x.advisory.ID, x.lastClear, x.awaitsFix)
+				}
+				if awaits {
+					waiting++
+				}
+			}
+		}
+	}
+	if waiting < 100 {
+		t.Errorf("only %d advisories await a fix", waiting)
+	}
+}
+
 func TestExpectedFactor(t *testing.T) {
 	flagged := int64(3)
 	near := func(got, want float64) {

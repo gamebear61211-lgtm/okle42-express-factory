@@ -174,11 +174,10 @@ type answerKey struct{ caller, key string }
 // state is everything the service knows. It changes only through newState and
 // apply, so playing the same journal always gives the same state.
 type state struct {
-	day         int64   // the highest accepted day
-	accepted    int     // counts the accepted requests
-	spells      []spell // for retell to work in
-	earliest    int64   // the first day that can be read back
-	firstKnown  int64   // the first day that has its own account of the days before it
+	day         int64 // the highest accepted day
+	accepted    int   // counts the accepted requests
+	earliest    int64 // the first day that can be read back
+	firstKnown  int64 // the first day that has its own account of the days before it
 	callers     map[string]string
 	tokenOf     map[string]string
 	taken       map[string]bool // every token any caller holds or has held
@@ -190,7 +189,8 @@ type state struct {
 	planned     map[int64]int64 // the slots of each day that has a plan
 	answers     map[answerKey]answer
 
-	table *requirementTable // kept from the last plan while it still applies
+	table  *requirementTable // kept from the last plan while it still applies
+	spells []spell           // for retell to work in
 }
 
 func newState(r *resetRequest) *state {

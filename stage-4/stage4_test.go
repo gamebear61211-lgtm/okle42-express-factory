@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -360,4 +361,30 @@ func TestEarlierDocumentsBoundRevisions(t *testing.T) {
 		s.release("libz", 3, "1.0.0")
 		s.scan("d1", 0, `[]`)
 	}
+}
+
+// Answers are written as JSON after the lock is given back, so nothing in them
+// may change any more. The race detector tells.
+func TestReadsDuringWrites(t *testing.T) {
+	s := libzFleet(t)
+	s.advise("A", 50, 0, below("1.1.0"))
+	s.scan("d1", 0, libz("1.0.0"))
+	var wg sync.WaitGroup
+	for _, target := range []string{"/advisories/A", "/exposures", "/exposures?as_of=0&known=0", "/summary", "/deployments/d1", "/_test/export"} {
+		wg.Go(func() {
+			for range 60 {
+				if got := s.get(target, "O"); got.status != 200 {
+					t.Errorf("%s: %+v", target, got)
+				}
+			}
+		})
+	}
+	for day := range 40 {
+		s.want(s.amend("A", day, fmt.Sprintf(`"severity":%d,"ranges":%s`, day, below("1.2.0"))), 200, "")
+		s.want(s.accept("O", "d1", "A", day+3, day), 201, "")
+		s.scan("d1", day, libz(fmt.Sprintf("1.%d.0", day%2)))
+		s.scan("d1", max(0, day-5), libz("1.0.0"))
+	}
+	s.want(s.post("/advisories/A/exploited", "F", `{"day":40,"since":9}`), 200, "")
+	wg.Wait()
 }

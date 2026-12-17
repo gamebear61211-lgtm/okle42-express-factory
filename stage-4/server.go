@@ -14,7 +14,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"unicode/utf8"
 )
 
@@ -27,7 +26,7 @@ const (
 // one lock, so requests take effect one after another.
 type server struct {
 	dir     string // where the journal is
-	mu      sync.RWMutex
+	mu      gate
 	state   *state
 	journal *journal
 }
@@ -240,7 +239,7 @@ func findRead(path string) reader {
 			if a == nil {
 				return nil, refuse(http.StatusNotFound, "not_found", "there is no such advisory")
 			}
-			return map[string]any{"advisory": a}, nil
+			return map[string]any{"advisory": *a}, nil
 		})
 	}
 	return nil
@@ -256,21 +255,22 @@ func opsOnly(read reader) reader {
 }
 
 func (v *server) read(w http.ResponseWriter, r *http.Request, read reader) {
-	status, body, err := func() (int, []byte, error) {
+	// A response has copies, or what never changes, so writing it as JSON does not
+	// keep the writers waiting.
+	response, failed := func() (any, *refusal) {
 		v.mu.RLock()
 		defer v.mu.RUnlock()
-		var response any
 		caller, failed := v.state.authenticate(r)
-		if failed == nil {
-			response, failed = read(v.state, caller, r.URL.Query())
-		}
-		status := http.StatusOK
 		if failed != nil {
-			status, response = failed.status, failed.body()
+			return nil, failed
 		}
-		body, err := json.Marshal(response)
-		return status, body, err
+		return read(v.state, caller, r.URL.Query())
 	}()
+	status := http.StatusOK
+	if failed != nil {
+		status, response = failed.status, failed.body()
+	}
+	body, err := json.Marshal(response)
 	if err != nil {
 		internalError(w, err)
 		return

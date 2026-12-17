@@ -40,15 +40,13 @@ type advisory struct {
 type terms struct {
 	from     moment
 	ranges   []versionRange
+	covers   []bool // by the number of the release
 	severity int64
 }
 
 func anyContains(ranges []versionRange, v version) bool {
 	return slices.ContainsFunc(ranges, func(r versionRange) bool { return r.contains(v) })
 }
-
-// covers reports whether the advisory covers a version now.
-func (a *advisory) covers(v version) bool { return a.WithdrawnDay == nil && anyContains(a.Ranges, v) }
 
 // severityOn is the severity at the end of a day from its publication on.
 func (a *advisory) severityOn(day int64) int64 {
@@ -99,6 +97,8 @@ type deployment struct {
 	// exposed has an entry for every advisory the deployment was ever exposed to,
 	// by advisory id.
 	exposed []*exposedTo
+	// byAdvisory has the same by the number of the advisory, as far as it goes.
+	byAdvisory []*exposedTo
 
 	fit *fit // kept from the last plan while it still applies; see fitOf
 }
@@ -174,10 +174,11 @@ type answerKey struct{ caller, key string }
 // state is everything the service knows. It changes only through newState and
 // apply, so playing the same journal always gives the same state.
 type state struct {
-	day         int64 // the highest accepted day
-	accepted    int   // counts the accepted requests
-	earliest    int64 // the first day that can be read back
-	firstKnown  int64 // the first day that has its own account of the days before it
+	day         int64   // the highest accepted day
+	accepted    int     // counts the accepted requests
+	spells      []spell // for retell to work in
+	earliest    int64   // the first day that can be read back
+	firstKnown  int64   // the first day that has its own account of the days before it
 	callers     map[string]string
 	tokenOf     map[string]string
 	taken       map[string]bool // every token any caller holds or has held
@@ -278,7 +279,12 @@ func (s *state) released(id packageID, v version) *release {
 func (s *state) addRelease(id packageID, v version, requires []requirement) {
 	i, _ := findRelease(s.releases[id], v)
 	s.table = nil
-	s.releases[id] = slices.Insert(s.releases[id], i, release{packageID: id, version: v, requires: requires})
+	s.releases[id] = slices.Insert(s.releases[id], i, release{packageID: id, number: len(s.releases[id]), version: v, requires: requires})
+	for _, a := range s.byPackage[id] {
+		for i := range a.terms {
+			a.terms[i].covers = append(a.terms[i].covers, anyContains(a.terms[i].ranges, v))
+		}
+	}
 }
 
 func (s *state) yank(id packageID, v version) {
@@ -322,10 +328,14 @@ func (s *state) setTerms(a *advisory, day int64) {
 	if a.WithdrawnDay == nil {
 		now.ranges = a.Ranges
 	}
+	now.covers = make([]bool, len(s.releases[a.packageID]))
+	for _, r := range s.releases[a.packageID] {
+		now.covers[r.number] = anyContains(now.ranges, r.version)
+	}
 	a.terms = append(a.terms, now)
 	for _, d := range s.order {
-		if v, runs := d.runs(a.packageID); runs {
-			d.turn(a, a.covers(v), day)
+		if i, runs := d.find(a.packageID); runs {
+			d.turn(a, now.covers[d.releases[i]], day)
 		}
 	}
 }
@@ -333,8 +343,8 @@ func (s *state) setTerms(a *advisory, day int64) {
 // scan notes what a deployment ran at a moment, and works out what that changes
 // about its exposures, then and since.
 func (s *state) scan(d *deployment, packages []installed, day int64) {
-	one := scan{moment: s.now(day), received: s.day, running: running{packages, &day, reach{}}}
-	one.reach = s.resolve(one.running)
+	one := scan{moment: s.now(day), received: s.day, running: running{Packages: packages, LastScanDay: &day}}
+	s.resolve(&one.running)
 
 	i := sort.Search(len(d.scans), func(i int) bool { return one.before(d.scans[i].moment) })
 	before := nothing
@@ -350,13 +360,13 @@ func (s *state) scan(d *deployment, packages []installed, day int64) {
 	}
 	d.scans = slices.Insert(d.scans, i, one)
 
-	for id, v := range changes(before.Packages, packages) {
-		d.ran[id] = splice(d.ran[id], one.moment, next, v)
+	for id, release := range changes(before, one.running) {
+		d.ran[id] = splice(d.ran[id], one.moment, next, release)
 		for _, a := range s.byPackage[id] {
 			if day < s.day {
-				d.retell(a, s.day)
+				s.spells = d.retell(a, s.day, s.spells)
 			} else {
-				d.turn(a, v != nil && a.covers(*v), day)
+				d.turn(a, release != none && a.terms[len(a.terms)-1].covers[release], day)
 			}
 		}
 	}
@@ -365,12 +375,13 @@ func (s *state) scan(d *deployment, packages []installed, day int64) {
 // resolve finds the releases a scan reported: the requirements between them give
 // its reach. The packages take the releases' strings where those are the same,
 // so that the scans of a quarter do not each hold their own.
-func (s *state) resolve(r running) reach {
+func (s *state) resolve(r *running) {
 	requires := make([][]int, len(r.Packages))
+	r.releases = make([]int, len(r.Packages))
 	for i := range r.Packages {
 		p := &r.Packages[i]
 		release := s.released(p.packageID, p.Version)
-		p.packageID = release.packageID
+		p.packageID, r.releases[i] = release.packageID, release.number
 		if p.Version == release.version {
 			p.Version = release.version
 		}
@@ -380,5 +391,5 @@ func (s *state) resolve(r running) reach {
 			}
 		}
 	}
-	return findReach(requires)
+	r.reach = findReach(requires)
 }

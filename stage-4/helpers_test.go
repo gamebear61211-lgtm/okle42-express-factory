@@ -178,3 +178,6 @@ func revise(s *state, seed uint64) {
 		}
 	}
 }
+
+// covers reports whether an advisory covers a version now.
+func (a *advisory) covers(v version) bool { return a.WithdrawnDay == nil && anyContains(a.Ranges, v) }

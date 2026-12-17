@@ -81,67 +81,68 @@ func (d *deployment) ranOn(day, known int64) running {
 	return nothing
 }
 
-// versionChange is the version of a package from a moment on, nil when it does
-// not run.
+// none stands for the number of a release where no version runs.
+const none = -1
+
+// versionChange is the number of the release that a package runs from a moment
+// on, or none.
 type versionChange struct {
 	from    moment
-	version *version
+	release int
 }
 
-func sameVersion(a, b *version) bool {
-	return a == b || a != nil && b != nil && a.compare(*b) == 0
-}
-
-// changes gives the packages whose version differs between two lists by package,
-// with the one in the second.
-func changes(before, after []installed) iter.Seq2[packageID, *version] {
-	return func(yield func(packageID, *version) bool) {
-		for len(before) > 0 || len(after) > 0 {
+// changes gives the packages that run another release after a scan than before,
+// with the number of that one, or none.
+func changes(before, after running) iter.Seq2[packageID, int] {
+	return func(yield func(packageID, int) bool) {
+		for i, j := 0, 0; i < len(before.Packages) || j < len(after.Packages); {
 			order := 0
 			switch {
-			case len(before) == 0:
+			case i == len(before.Packages):
 				order = 1
-			case len(after) == 0:
+			case j == len(after.Packages):
 				order = -1
 			default:
-				order = comparePackages(before[0].packageID, after[0].packageID)
+				order = comparePackages(before.Packages[i].packageID, after.Packages[j].packageID)
 			}
-			var was, is *version
+			was, is := none, none
 			var id packageID
 			if order <= 0 {
-				id, was, before = before[0].packageID, &before[0].Version, before[1:]
+				id, was = before.Packages[i].packageID, before.releases[i]
+				i++
 			}
 			if order >= 0 {
-				id, is, after = after[0].packageID, &after[0].Version, after[1:]
+				id, is = after.Packages[j].packageID, after.releases[j]
+				j++
 			}
-			if !sameVersion(was, is) && !yield(id, is) {
+			if was != is && !yield(id, is) {
 				return
 			}
 		}
 	}
 }
 
-// splice makes a package run a version from a moment until the next one that is
+// splice makes a package run a release from a moment until the next one that is
 // given, if any, and leaves the rest of its changes as they are.
-func splice(all []versionChange, from moment, next *moment, v *version) []versionChange {
+func splice(all []versionChange, from moment, next *moment, release int) []versionChange {
 	i := sort.Search(len(all), func(i int) bool { return from.before(all[i].from) })
-	var was *version // before and, so far, after it
+	was := none // before and, so far, after it
 	if i > 0 {
-		was = all[i-1].version
+		was = all[i-1].release
 	}
-	if sameVersion(was, v) {
+	if was == release {
 		return all
 	}
-	put := []versionChange{{from, v}}
+	put := []versionChange{{from, release}}
 	end := i
 	if next != nil {
 		// Nothing changes between the two, as no scan lies there.
 		after := was
 		if i < len(all) && all[i].from == *next {
-			after = all[i].version
+			after = all[i].release
 			end++
 		}
-		if !sameVersion(v, after) {
+		if after != release {
 			put = append(put, versionChange{*next, after})
 		}
 	}
@@ -211,6 +212,7 @@ func (e *exposedTo) accept(from, until int64) {
 	e.accepted = append(e.accepted, acceptance{from, until})
 }
 
+// findExposed finds the place of an advisory in exposed.
 func (d *deployment) findExposed(advisoryID string) (int, bool) {
 	return slices.BinarySearchFunc(d.exposed, advisoryID, func(e *exposedTo, id string) int {
 		return strings.Compare(e.advisory.ID, id)
@@ -218,25 +220,29 @@ func (d *deployment) findExposed(advisoryID string) (int, bool) {
 }
 
 // exposedTo finds the exposures to an advisory, or nil when there never was one.
-func (d *deployment) exposedTo(advisoryID string) *exposedTo {
-	if i, found := d.findExposed(advisoryID); found {
-		return d.exposed[i]
+func (d *deployment) exposedTo(a *advisory) *exposedTo {
+	if a.number < len(d.byAdvisory) {
+		return d.byAdvisory[a.number]
 	}
 	return nil
 }
 
 func (d *deployment) makeExposedTo(a *advisory) *exposedTo {
-	i, found := d.findExposed(a.ID)
-	if !found {
-		d.exposed = slices.Insert(d.exposed, i, &exposedTo{advisory: a})
+	e := d.exposedTo(a)
+	if e == nil {
+		e = &exposedTo{advisory: a}
+		i, _ := d.findExposed(a.ID)
+		d.exposed = slices.Insert(d.exposed, i, e)
+		d.byAdvisory = append(d.byAdvisory, make([]*exposedTo, max(0, a.number+1-len(d.byAdvisory)))...)
+		d.byAdvisory[a.number] = e
 	}
-	return d.exposed[i]
+	return e
 }
 
 // turn opens or closes the exposure to an advisory at the latest moment, if it
 // is not so already.
 func (d *deployment) turn(a *advisory, open bool, day int64) {
-	e := d.exposedTo(a.ID)
+	e := d.exposedTo(a)
 	switch {
 	case open == (e != nil && e.open()):
 	case open:
@@ -251,13 +257,13 @@ func (d *deployment) turn(a *advisory, open bool, day int64) {
 }
 
 // retell works out all exposures to an advisory again, after a late scan that was
-// received on a day.
-func (d *deployment) retell(a *advisory, received int64) {
-	spells := findSpells(d.ran[a.packageID], a.terms)
-	e := d.exposedTo(a.ID)
+// received on a day. It works in scratch, and returns that for the next time.
+func (d *deployment) retell(a *advisory, received int64, scratch []spell) []spell {
+	spells := findSpells(scratch[:0], d.ran[a.packageID], a.terms)
+	e := d.exposedTo(a)
 	if e == nil {
 		if len(spells) == 0 {
-			return
+			return spells
 		}
 		e = d.makeExposedTo(a)
 	}
@@ -282,7 +288,8 @@ func (d *deployment) retell(a *advisory, received int64) {
 	for _, s := range old {
 		e.forget(s, received)
 	}
-	e.spells = spells
+	e.spells = append(e.spells[:0], spells...)
+	return spells
 }
 
 // forget keeps a spell that is known no more for reading what was known.
@@ -292,20 +299,19 @@ func (e *exposedTo) forget(s spell, received int64) {
 	}
 }
 
-// findSpells works out when a package ran at a version that an advisory covered.
-func findSpells(ran []versionChange, all []terms) []spell {
-	var spells []spell
-	var runs *version
-	var ranges []versionRange
-	open := false
+// findSpells works out when a package ran a release that an advisory covered, and
+// adds that to an empty list.
+func findSpells(spells []spell, ran []versionChange, all []terms) []spell {
+	release, open := none, false
+	var covers []bool
 	for len(ran) > 0 || len(all) > 0 {
 		var day int64
 		if len(all) == 0 || len(ran) > 0 && ran[0].from.before(all[0].from) {
-			day, runs, ran = ran[0].from.day, ran[0].version, ran[1:]
+			day, release, ran = ran[0].from.day, ran[0].release, ran[1:]
 		} else {
-			day, ranges, all = all[0].from.day, all[0].ranges, all[1:]
+			day, covers, all = all[0].from.day, all[0].covers, all[1:]
 		}
-		now := runs != nil && anyContains(ranges, *runs)
+		now := release != none && covers != nil && covers[release]
 		switch {
 		case now == open:
 		case now:
@@ -403,7 +409,8 @@ type running struct {
 	Packages    []installed `json:"packages"` // by package
 	LastScanDay *int64      `json:"last_scan_day"`
 
-	reach reach
+	releases []int // the number of the release of each package
+	reach    reach
 }
 
 // nothing is what a deployment runs before its first scan.
@@ -427,6 +434,6 @@ func (r running) runs(id packageID) (version, bool) {
 
 // accepts reports whether the exposure to an advisory is accepted on a day.
 func (d *deployment) accepts(a *advisory, day int64) bool {
-	e := d.exposedTo(a.ID)
+	e := d.exposedTo(a)
 	return e != nil && e.acceptedUntil(day) != nil
 }

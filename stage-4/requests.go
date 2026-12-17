@@ -501,7 +501,7 @@ func (r *acceptanceRequest) prepare(s *state, caller string) (int, any, *refusal
 	if failed != nil {
 		return 0, nil, failed
 	}
-	if e := d.exposedTo(r.AdvisoryID); e == nil || !e.open() {
+	if a := s.advisories[r.AdvisoryID]; a == nil || d.exposedTo(a) == nil || !d.exposedTo(a).open() {
 		return 0, nil, refuse(http.StatusConflict, "not_exposed", "%s has no open exposure to %s", d.ID, r.AdvisoryID)
 	}
 	return http.StatusCreated, map[string]any{"acceptance": struct {
@@ -513,7 +513,7 @@ func (r *acceptanceRequest) prepare(s *state, caller string) (int, any, *refusal
 }
 
 func (r *acceptanceRequest) apply(s *state) {
-	s.deployments[r.DeploymentID].exposedTo(r.AdvisoryID).accept(r.Day, r.Until)
+	s.deployments[r.DeploymentID].exposedTo(s.advisories[r.AdvisoryID]).accept(r.Day, r.Until)
 }
 
 // --- POST /deployments/{deployment_id}/scans

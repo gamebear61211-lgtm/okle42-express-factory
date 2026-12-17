@@ -371,7 +371,7 @@ func parsePlan(o *object) request {
 func (r *planRequest) day() int64 { return r.Day }
 
 func (r *planRequest) prepare(s *state) (int, any, *refusal) {
-	if s.planned[r.Day] {
+	if _, planned := s.planned[r.Day]; planned {
 		return 0, nil, refuse(http.StatusConflict, "already_planned", "day %d already has a plan", r.Day)
 	}
 	return http.StatusCreated, map[string]any{"plan": struct {
@@ -381,9 +381,9 @@ func (r *planRequest) prepare(s *state) (int, any, *refusal) {
 	}{r.Day, r.Slots, plan(s, r.Day, int(r.Slots))}}, nil
 }
 
-// apply only marks the day: the upgrades are in the recorded response, and a
-// plan changes nothing a deployment runs.
-func (r *planRequest) apply(s *state) { s.planned[r.Day] = true }
+// apply only notes the day and its slots: the upgrades are in the recorded
+// response, and a plan changes nothing a deployment runs.
+func (r *planRequest) apply(s *state) { s.planned[r.Day] = r.Slots }
 
 // --- POST /_test/reset
 

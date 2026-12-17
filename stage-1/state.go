@@ -118,7 +118,7 @@ type state struct {
 	releases    map[string][]version
 	advisories  map[string]*advisory
 	byPackage   map[string][]*advisory
-	planned     map[int64]bool
+	planned     map[int64]int64 // the slots of each day that has a plan
 	answers     map[answerKey]answer
 }
 
@@ -131,7 +131,7 @@ func newState(r *resetRequest) *state {
 		releases:    map[string][]version{},
 		advisories:  map[string]*advisory{},
 		byPackage:   map[string][]*advisory{},
-		planned:     map[int64]bool{},
+		planned:     map[int64]int64{},
 		answers:     map[answerKey]answer{},
 	}
 	if r == nil { // before the first reset nobody can call

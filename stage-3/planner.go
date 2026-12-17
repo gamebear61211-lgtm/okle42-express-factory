@@ -52,6 +52,9 @@ const (
 	maxTargets = 8
 )
 
+// maxFound is how many sets of upgrades a pool keeps for its other bundles.
+const maxFound = 100
+
 // effort is how much work the searches of a plan may do. Looking for upgrades
 // that go together can take for ever on a fleet that is made to be hard.
 type effort struct {
@@ -278,12 +281,15 @@ type bundle struct {
 	sets   releaseSet // what can still be added to that, when search is not nil
 	search *search
 	pool   *pool
+	seen   int     // how many of the sets found in the pool it has looked at
+	copies [][]int // those that it could take too
 }
 
 // pool is the bundles of the deployments that run the same packages, while the
 // plan has nothing for them.
 type pool struct {
 	fits    []*fit
+	found   [][]int    // where the upgrades that searches found take a deployment
 	sets    releaseSet // what the plan can still add to some of them
 	reached releaseSet // what the search found upgrades for
 	gaveUp  []int      // by package: how far the search looked without an answer
@@ -863,7 +869,7 @@ func (d *draft) addWith(j *job, goals releaseSet, order []int, depth int) bool {
 	}
 	to, known := d.search(b, j.place, goals, depth)
 	if !known {
-		return false
+		return d.copySet(j, goals)
 	}
 	if to == nil {
 		// Nothing that this plan still adds can change that, as closeRest says, so
@@ -871,14 +877,64 @@ func (d *draft) addWith(j *job, goals releaseSet, order []int, depth int) bool {
 		b.search.ruleOut(b.sets, j.place, goals)
 		return true
 	}
+	d.upgradeTo(j, to)
+	if p := d.poolOf(b); len(p.found) < maxFound {
+		p.found = append(p.found, to)
+	}
+	return true
+}
+
+// upgradeTo adds the upgrades that take the deployment of a job to the releases
+// in to, beginning with the job's.
+func (d *draft) upgradeTo(j *job, to []int) {
+	b := j.bundle
 	d.add(j, to[j.place])
 	for i, release := range to {
 		if release != b.to[i] {
 			d.add(b.jobs[i], release)
 		}
 	}
-	b.pin()
-	return true
+	if b.search != nil {
+		b.pin()
+	}
+}
+
+// copySet is for a job whose search has no answer yet, when the plan has nothing
+// for its deployment. It tries what other deployments with the same packages end
+// up with, and reports whether that takes the job to one of the goals.
+func (d *draft) copySet(j *job, goals releaseSet) bool {
+	b := j.bundle
+	if !slices.Equal(b.to, b.fit.running) {
+		return false
+	}
+	found := d.poolOf(b).found
+	for ; b.seen < len(found); b.seen++ {
+		to := slices.Clone(b.to)
+		for i, release := range found[b.seen] {
+			to[i] = max(to[i], release)
+		}
+		if b.fit.allows(to) {
+			b.copies = append(b.copies, to)
+		}
+	}
+	for _, to := range b.copies {
+		if goals.has(to[j.place]) && d.cost(b, to) <= d.slots-d.count.taken {
+			d.upgradeTo(j, to)
+			return true
+		}
+	}
+	return false
+}
+
+// cost is how many slots more it takes to take a deployment to the releases in to.
+func (d *draft) cost(b *bundle, to []int) int {
+	slots := 0
+	for i, release := range to {
+		if paid := d.paid[b.fit.number[i]]; release != b.to[i] && (paid == nil || !paid.has(release)) {
+			slots++
+		}
+	}
+	return slots
 }
 
 // search finds upgrades for addWith: nil when there are none, and not known when
@@ -1090,7 +1146,9 @@ func (d *draft) settle(open []question, depth int, untilFull bool) ([]question, 
 				return nil, depth
 			case q.upgraded:
 			case len(hard) > 0 && hard[d.poolOf(q.bundle)]:
-				waiting = append(waiting, q)
+				if !d.copySet(q.job, q.goals) {
+					waiting = append(waiting, q)
+				}
 			case !d.addWith(q.job, q.goals, q.order, depth):
 				failed = append(failed, q)
 				hard[d.poolOf(q.bundle)] = true

@@ -25,25 +25,56 @@ const (
 	teamUpgrades = 2
 )
 
-// madePlan is the upgrades that a plan asked for.
+// madePlan is what a plan asked for.
 type madePlan struct {
-	day      int64
-	upgrades []upgrade
+	day   int64
+	parts []planPart // one for each deployment
+}
+
+// planPart is the upgrades of one deployment in a plan. They are all newer than
+// what it ran at that time, so nothing shows of them while its last scan is the
+// one that the plan went by. That spares most of the looking: a plan can have
+// thousands of upgrades, and many can follow without a scan in between.
+type planPart struct {
+	*deployment
+	upgrades []*upgrade
+	scan     *int64 // its LastScanDay then, which each scan replaces
 }
 
 // remember keeps a plan for as long as a later one can ask about it.
-func (s *state) remember(p madePlan) {
+func (s *state) remember(day int64, upgrades []upgrade) {
+	p := madePlan{day: day}
+	place := map[string]int{} // in parts, by deployment
+	for n := range upgrades {
+		u := &upgrades[n]
+		i, known := place[u.DeploymentID]
+		if !known {
+			i = len(p.parts)
+			place[u.DeploymentID] = i
+			d := s.deployments[u.DeploymentID]
+			p.parts = append(p.parts, planPart{deployment: d, scan: d.LastScanDay})
+		}
+		p.parts[i].upgrades = append(p.parts[i].upgrades, u)
+	}
 	s.made = append(s.made, p)
-	for len(s.made) > idlePlans && s.made[0].day < p.day-maxLag {
+	for len(s.made) > idlePlans && s.made[0].day < day-maxLag {
 		s.made = s.made[1:]
 	}
 }
 
-// shows reports whether a deployment is known to run what an upgrade led to, or
-// something newer.
-func (s *state) shows(u upgrade) bool {
-	v, runs := s.deployments[u.DeploymentID].runs(u.packageID)
-	return runs && v.compare(u.Version) >= 0
+// shown counts the upgrades that are known to be done: the deployment runs what
+// they lead to, or something newer.
+func (p *planPart) shown() int {
+	if p.scan == p.LastScanDay {
+		return 0
+	}
+	n := 0
+	for _, u := range p.upgrades {
+		if v, runs := p.runs(u.packageID); runs && v.compare(u.Version) >= 0 {
+			n++
+		}
+	}
+	return n
 }
 
 // trust is what an upgrade today is worth, as a share of what it would be if it
@@ -52,17 +83,15 @@ func (s *state) trust(day int64) []float64 {
 	idle := map[string]float64{} // by team, 1 when it works
 	for back := 1; back <= min(idlePlans, len(s.made)); back++ {
 		asked, done := map[string]int{}, map[string]int{}
-		for _, u := range s.made[len(s.made)-back].upgrades {
-			team := s.deployments[u.DeploymentID].TeamID
-			asked[team]++
-			if s.shows(u) {
-				done[team]++
+		parts := s.made[len(s.made)-back].parts
+		for i := range parts {
+			p := &parts[i]
+			if _, known := idle[p.TeamID]; !known {
+				asked[p.TeamID] += len(p.upgrades)
+				done[p.TeamID] += p.shown()
 			}
 		}
 		for team, n := range asked {
-			if _, known := idle[team]; known {
-				continue
-			}
 			if done[team] > 0 {
 				idle[team] = 1
 			} else if n >= teamUpgrades {
@@ -70,14 +99,15 @@ func (s *state) trust(day int64) []float64 {
 			}
 		}
 	}
-	unseen := map[string]bool{}
-	for _, p := range s.made {
-		if p.day < day-maxLag {
+	unseen := map[*deployment]bool{}
+	for _, made := range s.made {
+		if made.day < day-maxLag {
 			continue
 		}
-		for _, u := range p.upgrades {
-			if last := s.deployments[u.DeploymentID].LastScanDay; (last == nil || *last <= p.day) && !s.shows(u) {
-				unseen[u.DeploymentID] = true
+		for i := range made.parts {
+			p := &made.parts[i]
+			if last := p.LastScanDay; (last == nil || *last <= made.day) && !unseen[p.deployment] && p.shown() < len(p.upgrades) {
+				unseen[p.deployment] = true
 			}
 		}
 	}
@@ -86,7 +116,7 @@ func (s *state) trust(day int64) []float64 {
 		trust[i] = 1
 		if t, known := idle[d.TeamID]; known && t < 1 {
 			trust[i] = t
-		} else if unseen[d.ID] {
+		} else if unseen[d] {
 			trust[i] = unseenTrust
 		}
 	}

@@ -726,7 +726,7 @@ func (r *planRequest) prepare(s *state, _ string) (int, any, *refusal) {
 // apply only notes what was planned: a plan changes nothing a deployment runs.
 func (r *planRequest) apply(s *state) {
 	s.planned[r.Day] = r.Slots
-	s.remember(madePlan{r.Day, r.upgrades})
+	s.remember(r.Day, r.upgrades)
 }
 
 // --- POST /_test/reset

@@ -431,12 +431,3 @@ func (r running) runs(id packageID) (version, bool) {
 	}
 	return r.Packages[i].Version, true
 }
-
-// acceptedUntil is the last day of the acceptances of the exposure to an advisory
-// that cover a day, or nil.
-func (d *deployment) acceptedUntil(a *advisory, day int64) *int64 {
-	if e := d.exposedTo(a); e != nil {
-		return e.acceptedUntil(day)
-	}
-	return nil
-}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"slices"
 	"testing"
 )
@@ -30,11 +31,11 @@ func TestTrust(t *testing.T) {
 	s, at := trustFleet(t)
 	id := packageID{plain, "libz"}
 	planned := func(day int64, deployments ...string) {
-		p := madePlan{day: day}
+		var upgrades []upgrade
 		for _, d := range deployments {
-			p.upgrades = append(p.upgrades, upgrade{d, id, parsed(t, plain, "2.0.0")})
+			upgrades = append(upgrades, upgrade{d, id, parsed(t, plain, "2.0.0")})
 		}
-		s.remember(p)
+		s.remember(day, upgrades)
 	}
 	scan := func(d *deployment, day int64, v string) {
 		s.day = max(s.day, day)
@@ -97,11 +98,11 @@ func TestDoubtGoesLast(t *testing.T) {
 		t.Fatal(first)
 	}
 	s.planned[1] = 1
-	s.remember(madePlan{1, first})
+	s.remember(1, first)
 	if second := plan(s, 2, 1); len(second) != 1 || second[0].DeploymentID == first[0].DeploymentID {
 		t.Errorf("%v after %v", second, first)
 	}
-	s.remember(madePlan{1, []upgrade{{"a0", id, parsed(t, plain, "3.0.0")}, {"a1", id, parsed(t, plain, "3.0.0")}}})
+	s.remember(1, []upgrade{{"a0", id, parsed(t, plain, "3.0.0")}, {"a1", id, parsed(t, plain, "3.0.0")}})
 	if all := plan(s, 2, 10); len(all) != 6 {
 		t.Errorf("%d of 6 upgrades with slots to spare", len(all))
 	}
@@ -112,7 +113,7 @@ func TestAcceptedWeighsLater(t *testing.T) {
 	s, at := trustFleet(t)
 	a, d := s.advisories["A"], at("a", 0)
 	o := newOutlook(s, packageID{plain, "libz"}, 2)
-	weight := func(k int) float64 { return o.weight(0, k, o.phases(d, fixDays(d, 2, 1))) }
+	weight := func(k int) float64 { return o.weight(0, k, o.phases(d)) }
 	full, later := weight(0), weight(4)
 	if full <= later || later <= 0 {
 		t.Fatal(full, later)
@@ -140,28 +141,149 @@ func TestPlansAreRemembered(t *testing.T) {
 		s.scan(d, 0, libz("1.0.0"))
 	}
 	s.want(s.post("/plans", "O", `{"day":0,"slots":5}`), 201, "")
-	want := fmt.Sprint(s.v.state.made, s.v.state.trust(1))
+	remembered := func(s *state) string {
+		var out []string
+		for _, made := range s.made {
+			for _, p := range made.parts {
+				for _, u := range p.upgrades {
+					out = append(out, fmt.Sprint(made.day, *u))
+				}
+			}
+		}
+		return fmt.Sprint(out, s.trust(1))
+	}
+	want := remembered(s.v.state)
 	if trust := s.v.state.trust(1); !slices.Equal(trust, []float64{idleTrust, 1, idleTrust}) {
 		t.Fatal(trust)
 	}
 	s.restart()
-	if got := fmt.Sprint(s.v.state.made, s.v.state.trust(1)); got != want {
+	if got := remembered(s.v.state); got != want {
 		t.Errorf("%s after a restart, want %s", got, want)
 	}
 	other := start(t)
 	other.want(other.do("POST", "/_test/import", "", "", s.get("/_test/export", "").raw), 204, "")
-	if got := fmt.Sprint(other.v.state.made, other.v.state.trust(1)); got != want {
+	if got := remembered(other.v.state); got != want {
 		t.Errorf("%s after an import, want %s", got, want)
 	}
 	for _, name := range []string{"stage-1-export.json", "stage-2-export.json", "stage-3-export.json"} {
 		other.want(other.do("POST", "/_test/import", "", "", string(testdata(t, name))), 204, "")
 		upgrades := 0
 		for _, p := range other.v.state.made {
-			upgrades += len(p.upgrades)
+			upgrades += len(p.parts)
 		}
 		other.v.state.trust(other.v.state.day)
 		if upgrades == 0 {
 			t.Errorf("%s: no plan of it is remembered", name)
 		}
+	}
+}
+
+// plainTrust is trust straight from its two rules, going through every upgrade.
+func plainTrust(s *state, plans []plannedDay, day int64) []float64 {
+	shows := func(u upgrade) bool {
+		v, runs := s.deployments[u.DeploymentID].runs(u.packageID)
+		return runs && v.compare(u.Version) >= 0
+	}
+	trust := make([]float64, len(s.order))
+	for i, d := range s.order {
+		trust[i] = 1
+		for _, p := range plans {
+			for _, u := range p.upgrades {
+				if u.DeploymentID == d.ID && p.day >= day-maxLag && *d.LastScanDay <= p.day && !shows(u) {
+					trust[i] = unseenTrust
+				}
+			}
+		}
+		for back := 1; back <= min(idlePlans, len(plans)); back++ {
+			asked, done := 0, 0
+			for _, u := range plans[len(plans)-back].upgrades {
+				if s.deployments[u.DeploymentID].TeamID == d.TeamID {
+					asked++
+					if shows(u) {
+						done++
+					}
+				}
+			}
+			if done > 0 {
+				break
+			}
+			if asked >= teamUpgrades {
+				trust[i] = idleTrust + (1-idleTrust)*float64(back-1)/idlePlans
+				break
+			}
+		}
+	}
+	return trust
+}
+
+type plannedDay struct {
+	day      int64
+	upgrades []upgrade
+}
+
+func TestTrustFollowsItsRules(t *testing.T) {
+	doubts := map[float64]int{}
+	for seed := range uint64(300) {
+		rng := rand.New(rand.NewPCG(seed, 21))
+		s := newState(nil)
+		ids := []packageID{{plain, "p"}, {heron, "q"}}
+		at := func(id packageID, n int) version { return parsed(t, id.Ecosystem, fmt.Sprintf("%d.0.0", n)) }
+		for _, id := range ids {
+			for n := range 12 {
+				s.addRelease(id, at(id, n), nil)
+			}
+		}
+		scan := func(d *deployment, day int64, low int) {
+			s.day = max(s.day, day)
+			s.accepted++
+			var list []installed
+			for _, id := range ids {
+				if v, runs := d.runs(id); runs && rng.IntN(3) == 0 {
+					list = append(list, installed{id, v})
+				} else if rng.IntN(8) > 0 {
+					list = append(list, installed{id, at(id, min(11, low+rng.IntN(3)))})
+				}
+			}
+			slices.SortFunc(list, func(a, b installed) int { return comparePackages(a.packageID, b.packageID) })
+			s.scan(d, list, day)
+		}
+		for n := range 8 {
+			d := newDeployment(fmt.Sprint("d", n), fmt.Sprint("t", n%3), settings{1, []int64{0}})
+			s.deployments[d.ID], s.order = d, append(s.order, d)
+			scan(d, 0, 0)
+		}
+		var plans []plannedDay
+		for day := int64(1); day < 30; day++ {
+			s.day = day
+			for _, d := range s.order {
+				if rng.IntN(5) == 0 {
+					scan(d, max(0, day-int64(rng.IntN(2)*rng.IntN(14))), int(day)/4)
+				}
+			}
+			got, want := s.trust(day), plainTrust(s, plans, day)
+			if !slices.Equal(got, want) {
+				t.Fatalf("seed %d, day %d: %v, want %v", seed, day, got, want)
+			}
+			for _, x := range got {
+				doubts[x]++
+			}
+			if rng.IntN(5) == 0 {
+				continue // no plan on this day
+			}
+			var upgrades []upgrade
+			for _, d := range s.order {
+				for _, p := range d.Packages {
+					if v := at(p.packageID, min(11, int(day)/4+1+rng.IntN(2))); rng.IntN(3) == 0 && p.Version.compare(v) < 0 {
+						upgrades = append(upgrades, upgrade{d.ID, p.packageID, v})
+					}
+				}
+			}
+			rng.Shuffle(len(upgrades), func(i, j int) { upgrades[i], upgrades[j] = upgrades[j], upgrades[i] })
+			s.remember(day, upgrades)
+			plans = append(plans, plannedDay{day, upgrades})
+		}
+	}
+	if len(doubts) != idlePlans+2 {
+		t.Errorf("only %v came up", doubts)
 	}
 }

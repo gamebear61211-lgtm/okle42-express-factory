@@ -238,35 +238,22 @@ func newOutlook(s *state, id packageID, day int64) *outlook {
 	return o
 }
 
-func (o *outlook) index(v version) int {
-	i, _ := findRelease(o.releases, v) // only releases are run
-	return i
-}
-
-// fixDays lists the fix-by days of a deployment's open exposures by the number
-// of their advisory, with 0, which is nobody's fix-by day, for the others.
-func fixDays(d *deployment, day int64, advisories int) []int64 {
-	days := make([]int64, advisories)
-	for e := range d.exposures(day, forever, "") {
-		days[e.advisory.number] = e.fixBy
-	}
-	return days
-}
-
 // phases gives those of a deployment's exposure to each threat: the open one, or
 // the one that an upgrade today would open.
-func (o *outlook) phases(d *deployment, fixDays []int64) []phases {
+func (o *outlook) phases(d *deployment) []phases {
 	all := make([]phases, len(o.threats))
 	for i := range o.threats {
 		a := o.threats[i].advisory
-		fixBy := fixDays[a.number]
-		if fixBy == 0 {
-			fixBy = o.day + daysToFix(a.Severity)
+		fixBy := o.day + daysToFix(a.Severity)
+		if e := d.exposedTo(a); e != nil {
+			if opened, open := e.openedBy(o.day, forever); open {
+				fixBy = opened + daysToFix(a.severityOn(o.day))
+			}
+			if until := e.acceptedUntil(o.day); until != nil {
+				all[i].free = int(min(*until+1-o.day, horizon))
+			}
 		}
 		all[i].late = lateFrom(fixBy, o.day)
-		if until := d.acceptedUntil(a, o.day); until != nil {
-			all[i].free = int(min(*until+1-o.day, horizon))
-		}
 	}
 	return all
 }
@@ -435,13 +422,12 @@ func findGroups(s *state, day int64) ([]*group, []*bundle) {
 		if len(days) == 0 {
 			return
 		}
-		fixDays := fixDays(d, day, len(s.advisories))
 		b := &bundle{deployment: d, days: days, trust: trust[i], fit: d.fitOf(table), jobs: make([]*job, len(d.Packages))}
 		b.to = slices.Clone(b.fit.running)
 		bundles[i] = b
 		work := 0
 		for n, p := range d.Packages {
-			if j := newJob(outlooks[known[p.packageID]], d, p.Version, fixDays, days); j != nil {
+			if j := newJob(outlooks[known[p.packageID]], d, b.fit.running[n], days); j != nil {
 				j.bundle, j.place = b, n
 				b.jobs[n] = j
 				b.findOffers(j, &work)
@@ -493,16 +479,17 @@ func (g *group) setSize() {
 }
 
 // newJob returns nil when there is nothing to upgrade to.
-func newJob(o *outlook, d *deployment, runs version, fixDays []int64, days []int) *job {
-	j := &job{deployment: d, outlook: o, running: o.index(runs), days: days}
+func newJob(o *outlook, d *deployment, running int, days []int) *job {
+	j := &job{deployment: d, outlook: o, running: running, days: days}
 	j.targets = o.targets(j.running)
 	if len(j.targets) == 0 {
 		return nil
 	}
-	j.phases = o.phases(d, fixDays)
+	j.phases = o.phases(d)
 	criticality := float64(d.Criticality)
 	j.now = o.weight(j.running, 0, j.phases)
 	j.saved = make([]float64, len(j.targets))
+	j.ranked = make([]int, 0, len(j.targets))
 	for i, target := range j.targets {
 		j.saved[i] = criticality * (j.now - o.weight(target, 0, j.phases))
 		if j.saved[i] > tiny {
@@ -1261,7 +1248,8 @@ func (d *draft) fill(groups []*group) bool {
 // order are first the one that is expected to weigh least among the most
 // promising, then the others.
 func (o *outlook) closing(j *job) (goals releaseSet, order []int) {
-	var closable []*threat // the open exposures that some newer release closes
+	var few [16]*threat
+	closable := few[:0] // the open exposures that some newer release closes
 	for i := range o.threats {
 		if t := &o.threats[i]; t.covers[j.running] && t.lastClear > j.running && j.phases[i].free == 0 {
 			closable = append(closable, t)
@@ -1270,7 +1258,7 @@ func (o *outlook) closing(j *job) (goals releaseSet, order []int) {
 	if len(closable) == 0 {
 		return nil, nil
 	}
-	goals = make(releaseSet, wordsFor(len(o.releases)))
+	goals, order = make(releaseSet, wordsFor(len(o.releases))), make([]int, 0, len(o.promising))
 	best, bestWeight := 0, 0.0
 	for _, target := range o.promising {
 		if target <= j.running || !slices.ContainsFunc(closable, func(t *threat) bool { return !t.covers[target] }) {

@@ -310,7 +310,7 @@ func TestRoundsGoByTheWork(t *testing.T) {
 	} {
 		g := &group{}
 		for range c.jobs {
-			g.jobs = append(g.jobs, &job{days: make([]int, c.days)})
+			g.wanting = append(g.wanting, &job{days: make([]int, c.days)})
 		}
 		if got := rounds([]*group{g}); got != c.want {
 			t.Errorf("%d jobs on %d days: %d rounds, want %d", c.jobs, c.days, got, c.want)
@@ -457,68 +457,6 @@ func TestFreeRiders(t *testing.T) {
 	s.plan(7, 1, `[`+move("d1", wren, "libz", "1.2.0")+`]`)
 }
 
-// choiceOf makes a choice whose takers would save and lose the same amounts.
-func choiceOf(id packageID, target int, amounts map[*job]float64, jobs ...*job) *choice {
-	c := &choice{group: &group{id: id}, target: target}
-	for _, j := range jobs {
-		c.takers = append(c.takers, taker{j, amounts[j], amounts[j]})
-	}
-	return c
-}
-
-func TestPickChoices(t *testing.T) {
-	a, b := &job{deployment: &deployment{ID: "a"}}, &job{deployment: &deployment{ID: "b"}}
-	c := &job{deployment: &deployment{ID: "c"}}
-	id := packageID{heron, "libz"}
-	both := choiceOf(id, 1, map[*job]float64{a: 10, b: 10}, a, b)
-	onlyA := choiceOf(id, 2, map[*job]float64{a: 15}, a)
-	other := choiceOf(packageID{plain, "x"}, 1, map[*job]float64{c: 6}, c)
-	never := choiceOf(packageID{plain, "y"}, 1, map[*job]float64{c: -1}, c)
-	// With a served by the first choice, the second is worth 5 and not 15.
-	got := pickChoices([]*choice{never, onlyA, other, both}, 2)
-	if len(got) != 2 || got[0] != both || got[1] != other {
-		t.Errorf("two slots: %v", got)
-	}
-	if got := pickChoices([]*choice{never, onlyA, other, both}, 9); len(got) != 3 || got[2] != onlyA {
-		t.Errorf("slots for all: %v", got)
-	}
-	if got := pickChoices([]*choice{both}, 0); len(got) != 0 {
-		t.Errorf("no slots: %v", got)
-	}
-}
-
-// Of the releases that were bought, every deployment goes to the one that saves
-// it most, and to the newest of equals.
-func TestTakeBestOfBought(t *testing.T) {
-	s, id := newState(nil), packageID{heron, "libz"}
-	for _, text := range []string{"1.0", "1.1", "1.2"} {
-		s.addRelease(id, parsed(t, heron, text), nil)
-	}
-	o := &outlook{releases: s.releases[id]}
-	jobOf := func(name string) *job {
-		d := &deployment{ID: name, running: running{Packages: []installed{{id, o.releases[0].version}}}}
-		j := &job{deployment: d, outlook: o}
-		j.bundle = &bundle{deployment: d, fit: d.fitOf(s.requirementTable()), jobs: []*job{j}}
-		return j
-	}
-	a, b := jobOf("a"), jobOf("b")
-	older := choiceOf(id, 1, map[*job]float64{a: 9, b: 5}, a, b)
-	newer := choiceOf(id, 2, map[*job]float64{a: 9, b: 4}, a, b)
-	for _, bought := range [][]*choice{{older, newer}, {newer, older}} {
-		a.goes, b.goes, a.upgraded, b.upgraded = nil, nil, false, false
-		a.bundle.to, b.bundle.to = []int{0}, []int{0}
-		d := &draft{count: newSlotCount(), slots: 2, paid: make([]releaseSet, 1)}
-		d.take(bought)
-		got := map[string]string{}
-		for _, u := range d.upgrades {
-			got[u.DeploymentID] = u.Version.text
-		}
-		if len(d.upgrades) != 2 || got["a"] != "1.2" || got["b"] != "1.1" {
-			t.Errorf("%v", got)
-		}
-	}
-}
-
 func TestChooseDays(t *testing.T) {
 	on := func(gain float64, days ...int) *job {
 		j := &job{days: days}
@@ -528,7 +466,7 @@ func TestChooseDays(t *testing.T) {
 		return j
 	}
 	// Two jobs can share day 3; the third cannot and is worth less than a slot.
-	g := &group{id: packageID{heron, "libz"}, jobs: []*job{on(20, 1, 3), on(20, 3), on(8, 5)}}
+	g := &group{id: packageID{heron, "libz"}, size: 1, wanting: []*job{on(20, 1, 3), on(20, 3), on(8, 5)}}
 	price := make([]float64, horizon)
 	for k := range price {
 		price[k] = 10
@@ -554,6 +492,10 @@ func TestChooseDays(t *testing.T) {
 	if got := days(4); !slices.Equal(got, []int{5}) {
 		t.Errorf("days %v from day 4, want 5", got)
 	}
+	g.size = 10 // ten slots a day, so days 1 and 5 have to be worth 10 now
+	if got := days(0); !slices.Equal(got, []int{1}) {
+		t.Errorf("days %v for a set of ten, want 1", got)
+	}
 }
 
 // An advisory that names a fix nobody has released yet makes waiting cheaper: a
@@ -572,11 +514,12 @@ func TestAwaitedFixWaits(t *testing.T) {
 			prices[k] = price
 		}
 		groups, _ := findGroups(s.v.state, 0)
-		choices := todaysChoices(groups, prices)
-		if len(choices) != 1 || len(choices[0].takers) != 1 {
-			t.Fatalf("%d choices, want 1 for 1 deployment", len(choices))
+		if len(groups) != 1 || len(groups[0].wanting) != 1 {
+			t.Fatalf("%d groups, want 1 for 1 deployment", len(groups))
 		}
-		return choices[0].takers[0].loss
+		groups[0].setWaits(prices)
+		j := groups[0].wanting[0]
+		return j.loss(j.targets[j.best])
 	}
 	free, scarce := loss(0), loss(300)
 	s.advise("SOON", 50, 0, `[{"introduced":null,"fixed":"1.2.1"}]`)
@@ -593,7 +536,7 @@ func TestFutureSlots(t *testing.T) {
 	s.planned = map[int64]int64{6: 10, 8: 100, 9: 200, 13: 21}
 	got := futureSlots(s, 14, 50)
 	// Days 15, 16 and 20 go by the week before, every other weekday by today.
-	for k, want := range map[int]int{0: 50, 1: 100, 2: 200, 3: 50, 6: 21, 7: 50, 8: 100, 9: 200} {
+	for k, want := range map[int]int{0: 50, 1: 100, 2: 200, 3: 50, 6: 21, 7: 50} {
 		if got[k] != want {
 			t.Errorf("day %d: %d slots, want %d", k, got[k], want)
 		}
@@ -606,7 +549,7 @@ func TestDayPricesFitTheSlots(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 1))
 	var groups []*group
 	for i := range 300 {
-		g := &group{id: packageID{[]string{plain, heron}[i%2], "a"}}
+		g := &group{id: packageID{[]string{plain, heron}[i%2], "a"}, size: 1}
 		for range 1 + i%2*rng.IntN(8) {
 			j := &job{}
 			first, rate := rng.IntN(7), 1+rng.Float64()*100
@@ -614,7 +557,7 @@ func TestDayPricesFitTheSlots(t *testing.T) {
 				j.days = append(j.days, k)
 				j.gain[k] = rate * float64(horizon-k)
 			}
-			g.jobs = append(g.jobs, j)
+			g.wanting = append(g.wanting, j)
 		}
 		groups = append(groups, g)
 	}

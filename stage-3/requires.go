@@ -186,6 +186,9 @@ type fit struct {
 	// the greatest number of those for each package.
 	moves [][]uint64
 	most  []int
+
+	small  [][]smallSet // by package and release, what smallest found
+	search *search      // for smallest
 }
 
 func (f *fit) part(all releaseSet, i int) releaseSet { return all[f.start[i]:f.start[i+1]] }

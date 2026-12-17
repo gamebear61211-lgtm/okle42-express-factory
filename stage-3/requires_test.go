@@ -193,13 +193,13 @@ func TestPlansKeepRequirements(t *testing.T) {
 	defer func(e effort) { efforts = e }(efforts)
 	usual, endings := efforts, [unsettled + 1]int{}
 	spare, bundles, blocked, shared := 0, 0, 0, 0
-	for seed := range uint64(16000) {
+	for seed := range uint64(20000) {
 		rng := rand.New(rand.NewPCG(seed, 5))
 		s := demandingState(t, rng)
 		// Half of the plans may do next to nothing before they give up a search.
 		efforts = usual
 		if seed%2 == 1 {
-			efforts = effort{rng.IntN(30), rng.IntN(60), rng.IntN(200), 1 + rng.IntN(8), rng.IntN(20) - 1}
+			efforts = effort{rng.IntN(30), rng.IntN(15), rng.IntN(60), 1 + rng.IntN(4), rng.IntN(20) - 1}
 		}
 		// What earlier plans found out must not mislead a later one.
 		for range rng.IntN(3) {
@@ -223,6 +223,9 @@ func TestPlansKeepRequirements(t *testing.T) {
 			var own []upgrade
 			for _, u := range upgrades {
 				if u.DeploymentID == e.ID {
+					if slices.ContainsFunc(own, func(o upgrade) bool { return o.packageID == u.packageID }) {
+						t.Fatalf("seed %d: %s of %s is upgraded twice", seed, u.Name, e.ID)
+					}
 					own = append(own, u)
 				}
 			}

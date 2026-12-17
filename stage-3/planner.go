@@ -50,15 +50,22 @@ const (
 	// maxTargets is how many releases the planner compares for one job, the
 	// most promising first. It keeps a package with thousands of them cheap.
 	maxTargets = 8
-	// longSearch is how many steps a pool may take for one answer. When it takes
-	// more, it is not asked again in this plan.
-	longSearch = 2000
 )
 
-// shortSearch is how many steps the searches of a plan may take without finding
-// anything before they ask the pools first. It changes how long a plan takes and
-// never what is in it, and is a variable for the tests.
-var shortSearch = 100
+// effort is how much work the searches of a plan may do. Looking for upgrades
+// that go together can take for ever on a fleet that is made to be hard.
+type effort struct {
+	take  int // in all for the upgrades the plan wants
+	close int // in all for closing exposures with the slots that are left
+	last  int // in all for the same, when those slots cannot be filled otherwise
+	first int // one search, before the others have had a look
+	// alone is how much the searches do without finding anything before they ask
+	// the pools first.
+	alone int
+}
+
+// efforts is a variable for the tests.
+var efforts = effort{take: 10_000_000, close: 20_000_000, last: 60_000_000, first: 300_000, alone: 100_000}
 
 type upgrade struct {
 	DeploymentID string `json:"deployment_id"`
@@ -98,13 +105,15 @@ func (c *slotCount) add(id packageID, v version) {
 // plan chooses the upgrades of a day. It depends on the state, the day and the
 // slots only, and goes through everything in a fixed order, so the same
 // question always has the same answer.
-func plan(s *state, day int64, slots int) []upgrade {
+func plan(s *state, day int64, slots int) []upgrade { return newDraft(s, day, slots).upgrades }
+
+func newDraft(s *state, day int64, slots int) *draft {
 	groups, bundles := findGroups(s, day)
 	price := dayPrices(groups, futureSlots(s, day, slots))
 	d := &draft{bundles: bundles, upgrades: []upgrade{}, count: newSlotCount(), slots: slots, paid: make([]releaseSet, len(s.requirementTable().releases))}
 	d.take(pickChoices(todaysChoices(groups, price), slots))
 	d.closeRest(groups)
-	return d.upgrades
+	return d
 }
 
 // threat is what an advisory is expected to do over the horizon.
@@ -267,7 +276,6 @@ type bundle struct {
 	// What the plan has for the deployment so far.
 	to     []int      // the release each package ends up on
 	sets   releaseSet // what can still be added to that, when search is not nil
-	short  bool       // some of it is out of sets only for want of slots
 	search *search
 	pool   *pool
 }
@@ -275,10 +283,11 @@ type bundle struct {
 // pool is the bundles of the deployments that run the same packages, while the
 // plan has nothing for them.
 type pool struct {
+	fits    []*fit
 	sets    releaseSet // what the plan can still add to some of them
 	reached releaseSet // what the search found upgrades for
-	search  *search    // nil when there is one bundle only
-	short   bool       // as in bundle
+	gaveUp  []int      // by package: how far the search looked without an answer
+	search  *search    // nil until it is asked
 }
 
 // job is a package of a deployment that has newer releases to go to.
@@ -745,6 +754,16 @@ func (q *choiceQueue) Pop() any {
 	return c
 }
 
+// ending is how a plan came to meet rule 4 of §1.
+type ending int
+
+const (
+	settled     ending = iota // everything open that could be closed is
+	filled                    // some searches went too far, and the slots are all used instead
+	settledLate               // as settled, with the work that is kept for the last
+	unsettled                 // not known to meet it
+)
+
 // draft is a plan in the making.
 type draft struct {
 	bundles  []*bundle
@@ -754,8 +773,11 @@ type draft struct {
 	// paid is the releases of shared packages that have a slot, by the package's
 	// number in the requirement table.
 	paid []releaseSet
-	// vain counts the steps of searches that had no answer.
-	vain int
+	// work is what the searches may still do, and vain is what they did without
+	// finding anything.
+	work, vain int
+	// end tells how the slots that were left went.
+	end ending
 }
 
 func (d *draft) add(j *job, target int) {
@@ -789,6 +811,7 @@ func (d *draft) take(bought []*choice) {
 			}
 		}
 	}
+	d.work = efforts.take
 	whole := map[*bundle]bool{} // those that can take all they want
 	for _, b := range bundles {
 		to := slices.Clone(b.fit.running)
@@ -806,21 +829,25 @@ func (d *draft) take(bought []*choice) {
 			}
 		}
 	}
+	var open []question
 	for _, c := range bought {
 		for _, t := range c.takers {
 			if t.job.goes == c && !t.job.upgraded {
 				goal := make(releaseSet, wordsFor(len(t.job.outlook.releases)))
 				goal.add(c.target)
-				d.addWith(t.job, goal, nil)
+				open = append(open, question{t.job, goal, nil})
 			}
 		}
 	}
+	d.settle(open, efforts.first, false)
 }
 
 // addWith upgrades a job to one of the releases in goals, together with the
 // other upgrades of the deployment that requirements want with it, when there
-// are such upgrades and the slots for them. It tries the goals in order.
-func (d *draft) addWith(j *job, goals releaseSet, order []int) {
+// are such upgrades and the slots for them. It tries the goals in order. It
+// reports whether that is settled: a search that comes to more work than depth
+// leaves it open.
+func (d *draft) addWith(j *job, goals releaseSet, order []int, depth int) bool {
 	b := j.bundle
 	if b.search == nil {
 		b.search = newSearch(b.fit)
@@ -834,36 +861,15 @@ func (d *draft) addWith(j *job, goals releaseSet, order []int) {
 		}
 		return d.order(b.jobs[i], set)
 	}
-	slots := d.slots - d.count.taken
-	fresh := slices.Equal(b.to, b.fit.running) // the plan has nothing for it yet
-	var to []int
-	short := false
-	for asking := !fresh || b.fit.reaches(j.place, goals); asking; {
-		pooled := fresh && d.vain > shortSearch
-		if pooled && d.poolOf(b).rulesOut(d, j.place, goals, slots) {
-			short = b.pool.short
-			break
-		}
-		b.search.limit = math.MaxInt
-		if fresh && !pooled {
-			b.search.limit = shortSearch - d.vain
-		}
-		to = b.search.find(b.sets, j.place, goals, slots)
-		short = b.search.short
-		if to == nil {
-			d.vain += b.search.steps
-		}
-		asking = b.search.gaveUp()
+	to, known := d.search(b, j.place, goals, depth)
+	if !known {
+		return false
 	}
 	if to == nil {
 		// Nothing that this plan still adds can change that, as closeRest says, so
 		// no later search has to look at these releases.
 		b.search.ruleOut(b.sets, j.place, goals)
-		b.short = b.short || short
-		if !b.short && fresh && b.fit.reaches(j.place, goals) {
-			b.fit.ruleOut(j.place, goals)
-		}
-		return
+		return true
 	}
 	d.add(j, to[j.place])
 	for i, release := range to {
@@ -872,6 +878,36 @@ func (d *draft) addWith(j *job, goals releaseSet, order []int) {
 		}
 	}
 	b.pin()
+	return true
+}
+
+// search finds upgrades for addWith: nil when there are none, and not known when
+// that is too much work. Once searches have done much in vain, it asks the pool
+// first, which may know for all its bundles.
+func (d *draft) search(b *bundle, i int, goals releaseSet, depth int) (to []int, known bool) {
+	slots := d.slots - d.count.taken
+	fresh := slices.Equal(b.to, b.fit.running) // the plan has nothing for it yet
+	for {
+		pooled := fresh && d.vain > efforts.alone
+		if pooled && d.poolOf(b).rulesOut(d, i, goals, slots, depth) {
+			return nil, true
+		}
+		b.search.limit = max(0, min(depth, d.work))
+		if fresh && !pooled {
+			b.search.limit = min(b.search.limit, efforts.alone-d.vain)
+		}
+		to := b.search.find(b.sets, i, goals, slots)
+		d.work -= b.search.work
+		if to == nil {
+			d.vain += b.search.work
+		}
+		if !b.search.gaveUp() {
+			return to, true
+		}
+		if pooled || !fresh || d.vain <= efforts.alone {
+			return nil, false
+		}
+	}
 }
 
 // look gives a search the slots that are taken so far.
@@ -887,34 +923,36 @@ func (d *draft) look(w *search) {
 // poolOf returns the pool of a bundle, and makes it for all its bundles when it
 // is the first to ask.
 func (d *draft) poolOf(b *bundle) *pool {
-	if b.pool != nil {
-		return b.pool
-	}
-	var fits []*fit
-	p := &pool{}
-	for _, other := range d.bundles {
-		if slices.Equal(other.fit.number, b.fit.number) {
-			other.pool = p
-			fits = append(fits, other.fit)
+	if b.pool == nil {
+		p := &pool{}
+		for _, other := range d.bundles {
+			if slices.Equal(other.fit.number, b.fit.number) {
+				other.pool = p
+				p.fits = append(p.fits, other.fit)
+			}
 		}
 	}
-	if len(fits) == 1 {
-		return p
-	}
-	p.search = newSearch(poolFits(fits))
-	p.search.limit = longSearch
-	p.search.done = make([]bool, len(b.jobs))
+	return b.pool
+}
+
+// start makes the search of a pool.
+func (p *pool) start() {
+	p.search = newSearch(poolFits(p.fits))
+	p.search.done = make([]bool, len(p.fits[0].number))
 	p.search.order = func(_ int, set releaseSet) []int { return slices.Collect(set.each) }
 	p.sets = slices.Clone(p.search.fit.root)
 	p.reached = make(releaseSet, len(p.sets))
-	return p
+	p.gaveUp = make([]int, len(p.fits[0].number))
 }
 
 // rulesOut reports whether no bundle of the pool can go to one of the goals, as
-// far as the pool can tell. Each question is searched once.
-func (p *pool) rulesOut(d *draft, i int, goals releaseSet, slots int) bool {
+// far as the pool can tell. No question is searched twice as far as depth.
+func (p *pool) rulesOut(d *draft, i int, goals releaseSet, slots, depth int) bool {
+	if len(p.fits) == 1 {
+		return false // it knows no more than the bundle
+	}
 	if p.search == nil {
-		return false
+		p.start()
 	}
 	set, reached := p.search.fit.part(p.sets, i), p.search.fit.part(p.reached, i)
 	wide := make(releaseSet, len(set)) // the running release can take a word more
@@ -929,20 +967,23 @@ func (p *pool) rulesOut(d *draft, i int, goals releaseSet, slots int) bool {
 	if !open {
 		return true
 	}
-	if p.search.gaveUp() {
+	if depth <= p.gaveUp[i] || d.work <= 0 {
 		return false
 	}
 	d.look(p.search)
+	p.search.limit = min(depth, d.work)
 	to := p.search.find(p.sets, i, wide, slots)
-	if to != nil {
+	d.work -= p.search.work
+	switch {
+	case to != nil:
 		reached.add(to[i])
+	case p.search.gaveUp():
+		p.gaveUp[i] = p.search.limit
+	default:
+		p.search.ruleOut(p.sets, i, wide)
+		return true
 	}
-	if to != nil || p.search.gaveUp() {
-		return false
-	}
-	p.search.ruleOut(p.sets, i, wide)
-	p.short = p.short || p.search.short
-	return true
+	return false
 }
 
 // pin takes what the plan has for the deployment as given in its sets.
@@ -988,24 +1029,146 @@ func (d *draft) order(j *job, set releaseSet) []int {
 // closeRest fills the slots that are left with upgrades that close an open
 // exposure although today is not the day for them. Rule 4 of §1 wants them.
 //
-// One look at each job is enough: whatever the plan adds later, for the same
+// One answer for each job is enough: whatever the plan adds later, for the same
 // deployment or another, takes at least as many slots as it can spare a set of
 // upgrades that did not fit now, and a set that goes with later upgrades of the
 // deployment could have been added together with them now.
+//
+// Where the answers take too much work the plan uses all its slots for something
+// else, which meets rule 4 as well, and only if that fails it works on.
 func (d *draft) closeRest(groups []*group) {
+	if d.count.taken == d.slots {
+		return
+	}
+	var open []question
 	for _, g := range groups {
 		for _, j := range g.jobs {
-			if d.count.taken == d.slots {
-				return
-			}
-			if !j.today() || j.upgraded {
-				continue
-			}
-			if goals, order := g.outlook.closing(j); goals != nil {
-				d.addWith(j, goals, order)
+			if j.today() && !j.upgraded {
+				if goals, order := g.outlook.closing(j); goals != nil {
+					open = append(open, question{j, goals, order})
+				}
 			}
 		}
 	}
+	d.work = efforts.close
+	open, depth := d.settle(open, efforts.first, true)
+	if len(open) == 0 {
+		return
+	}
+	if d.end = filled; d.fill(groups) {
+		return
+	}
+	d.work = efforts.last
+	d.end = settledLate
+	if open, _ = d.settle(open, depth, true); len(open) > 0 && !d.fill(groups) {
+		d.end = unsettled
+	}
+}
+
+// question is what addWith is asked.
+type question struct {
+	*job
+	goals releaseSet
+	order []int
+}
+
+// settle asks each question, and those that stay open again and again, looking
+// further each time, until none is open or there is no work left. When untilFull
+// it also stops once the slots are used, although upgrades that share one could
+// still be added. It returns what is still open and how far to look next.
+//
+// Where one question about a deployment is hard, so are most, and for those that
+// run the same packages too. The others then wait, and have their turn first when
+// it looks further, as one answer often helps with the next.
+func (d *draft) settle(open []question, depth int, untilFull bool) ([]question, int) {
+	for {
+		var waiting, failed []question
+		hard := map[*pool]bool{}
+		for _, q := range open {
+			switch {
+			case untilFull && d.count.taken == d.slots:
+				return nil, depth
+			case q.upgraded:
+			case len(hard) > 0 && hard[d.poolOf(q.bundle)]:
+				waiting = append(waiting, q)
+			case !d.addWith(q.job, q.goals, q.order, depth):
+				failed = append(failed, q)
+				hard[d.poolOf(q.bundle)] = true
+			}
+		}
+		open = append(waiting, failed...)
+		if len(open) == 0 || d.work <= 0 {
+			return open, depth
+		}
+		depth *= 2
+	}
+}
+
+// fill uses all the slots that are left for single upgrades, whether or not they
+// close anything, beginning with those that lower the deployment's weight most or
+// raise it least. Those that lower it also join others for free. When there are not enough of them it adds none, as a plan with
+// slots to spare gains nothing from them.
+func (d *draft) fill(groups []*group) bool {
+	type filler struct {
+		job    *job
+		target int
+		raises float64
+	}
+	var fillers []filler
+	for _, g := range groups {
+		for _, j := range g.jobs {
+			if !j.today() || j.upgraded {
+				continue
+			}
+			now := g.outlook.weight(j.running, 0, j.late)
+			for target := j.running + 1; target < len(g.outlook.releases); target++ {
+				if j.bundle.fit.goes(j.place, target, j.bundle.to) {
+					raises := float64(j.deployment.Criticality) * (g.outlook.weight(target, 0, j.late) - now)
+					fillers = append(fillers, filler{j, target, raises})
+				}
+			}
+		}
+	}
+	slices.SortStableFunc(fillers, func(a, b filler) int { return cmp.Compare(a.raises, b.raises) })
+	type slot struct {
+		packageID
+		release int
+	}
+	var chosen []filler
+	left := d.slots - d.count.taken
+	taken := map[slot]bool{}
+	to := map[*bundle][]int{}
+	for _, f := range fillers {
+		if left == 0 && f.raises >= 0 {
+			break
+		}
+		b, i := f.job.bundle, f.job.place
+		if to[b] == nil {
+			to[b] = slices.Clone(b.to)
+		}
+		if to[b][i] != b.to[i] || !b.fit.goes(i, f.target, to[b]) {
+			continue
+		}
+		one := slot{f.job.outlook.releases[f.target].packageID, f.target}
+		paid := d.paid[b.fit.number[i]]
+		free := one.Ecosystem != plain && (taken[one] || paid != nil && paid.has(f.target))
+		if free && f.raises >= 0 || !free && left == 0 {
+			continue
+		}
+		if !free {
+			left--
+			taken[one] = true
+		}
+		to[b][i] = f.target
+		chosen = append(chosen, f)
+	}
+	if left > 0 {
+		return false
+	}
+	for _, f := range chosen {
+		d.add(f.job, f.target)
+	}
+	return true
 }
 
 // closing finds the releases that close an open exposure of the job, or nil. In

@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -191,18 +190,28 @@ func closers(s *state, d *deployment, day int64, planned []upgrade, slots int) m
 
 // Rules 3 and 4 with requirements, checked by trying everything.
 func TestPlansKeepRequirements(t *testing.T) {
-	defer func(n int) { shortSearch = n }(shortSearch)
+	defer func(e effort) { efforts = e }(efforts)
+	usual, endings := efforts, [unsettled + 1]int{}
 	spare, bundles, blocked, shared := 0, 0, 0, 0
-	for seed := range uint64(10000) {
+	for seed := range uint64(16000) {
 		rng := rand.New(rand.NewPCG(seed, 5))
 		s := demandingState(t, rng)
-		shortSearch = []int{-1, 100}[seed%2]
+		// Half of the plans may do next to nothing before they give up a search.
+		efforts = usual
+		if seed%2 == 1 {
+			efforts = effort{rng.IntN(30), rng.IntN(60), rng.IntN(200), 1 + rng.IntN(8), rng.IntN(20) - 1}
+		}
 		// What earlier plans found out must not mislead a later one.
 		for range rng.IntN(3) {
 			plan(s, int64(rng.IntN(4)), rng.IntN(8))
 		}
 		day, slots := int64(rng.IntN(4)), rng.IntN(8)
-		upgrades := plan(s, day, slots)
+		d := newDraft(s, day, slots)
+		upgrades := d.upgrades
+		endings[d.end]++
+		if d.end != settled && seed%2 == 0 {
+			t.Fatalf("seed %d: ends as %d on a small fleet", seed, d.end)
+		}
 		taken := slotsOf(upgrades)
 		if taken > slots {
 			t.Fatalf("seed %d: %d slots taken of %d", seed, taken, slots)
@@ -210,33 +219,36 @@ func TestPlansKeepRequirements(t *testing.T) {
 		if taken < len(upgrades) {
 			shared++
 		}
-		for _, d := range s.order {
+		for _, e := range s.order {
 			var own []upgrade
 			for _, u := range upgrades {
-				if u.DeploymentID == d.ID {
+				if u.DeploymentID == e.ID {
 					own = append(own, u)
 				}
 			}
-			if !rule3(s, d, day, own) {
+			if !rule3(s, e, day, own) {
 				t.Fatalf("seed %d: rule 3 does not allow %v", seed, own)
 			}
 			for i := range own {
-				if !rule3(s, d, day, own[i:i+1]) {
+				if !rule3(s, e, day, own[i:i+1]) {
 					bundles++
 					break
 				}
 			}
-			if taken == slots {
+			if taken == slots || d.end == unsettled {
 				continue
 			}
 			spare++
-			if closed := closers(s, d, day, upgrades, slots); len(closed) > 0 {
-				t.Fatalf("seed %d: %d of %d slots taken, and %s could still close %v", seed, taken, slots, d.ID, closed)
+			if closed := closers(s, e, day, upgrades, slots); len(closed) > 0 {
+				t.Fatalf("seed %d: %d of %d slots taken, and %s could still close %v", seed, taken, slots, e.ID, closed)
 			}
-			if d.plannable(day) && len(d.open) > len(own) {
+			if e.plannable(day) && len(e.open) > len(own) {
 				blocked++
 			}
 		}
+	}
+	if slices.Min(endings[:]) < 50 {
+		t.Errorf("some endings are too rare: %v", endings)
 	}
 	if spare < 1000 || bundles < 500 || blocked < 500 || shared < 100 {
 		t.Errorf("the fleets are too easy: %d with slots to spare, %d bundles, %d blocked, %d share", spare, bundles, blocked, shared)
@@ -508,15 +520,15 @@ func TestPlanDoesNotLeanOnWhatItRuledOut(t *testing.T) {
 	}
 }
 
-// What a service remembers of earlier plans, and when it asks the pools, may
-// save time but never change a plan: after a restart both start afresh.
+// What a service remembers of earlier plans may save time but never change a plan,
+// as a restart forgets it.
 func TestPlanDoesNotDependOnEarlierOnes(t *testing.T) {
-	defer func(n int) { shortSearch = n }(shortSearch)
+	defer func(e effort) { efforts = e }(efforts)
 	bundles, stuck := 0, 0
 	for seed := range uint64(400) {
 		rng := rand.New(rand.NewPCG(seed, 8))
 		day, slots := int64(rng.IntN(5)), 1+rng.IntN(40)
-		shortSearch = math.MaxInt
+		efforts.alone = []int{-1, 100_000}[seed%2]
 		s := knottyState(t, seed)
 		want := plan(s, day, slots)
 		for _, d := range s.order {
@@ -534,11 +546,9 @@ func TestPlanDoesNotDependOnEarlierOnes(t *testing.T) {
 			}
 		}
 		s = knottyState(t, seed)
-		for _, shortSearch = range []int{-1, 5, 100} {
-			plan(s, int64(rng.IntN(5)), 1+rng.IntN(20))
-			if got := plan(s, day, slots); !slices.Equal(got, want) {
-				t.Fatalf("seed %d, day %d, %d slots, shortSearch %d:\n%v after other plans\n%v on its own", seed, day, slots, shortSearch, got, want)
-			}
+		plan(s, int64(rng.IntN(5)), 1+rng.IntN(20))
+		if got := plan(s, day, slots); !slices.Equal(got, want) {
+			t.Fatalf("seed %d, day %d, %d slots:\n%v after other plans\n%v on its own", seed, day, slots, got, want)
 		}
 	}
 	if bundles < 500 || stuck < 100 {

@@ -3,7 +3,6 @@ package main
 import (
 	"math"
 	"math/bits"
-	"slices"
 )
 
 // What requirements allow a plan to do with one deployment. Rule 3 of §1 wants
@@ -182,11 +181,6 @@ type fit struct {
 	arcs    [][]arc // from each package
 	// root is the releases each package can end up on, the running one among them.
 	root releaseSet
-	// reach is the root without what plans have found to be out of reach whatever
-	// the slots. It may answer a question without a search. It must not be what a
-	// search starts from: that could lead to other upgrades than a plan finds that
-	// comes first after a restart.
-	reach releaseSet
 	// moves lists, for each package and release of it, which other packages
 	// cannot stay when it goes there, as a bit for each of the first 64. most is
 	// the greatest number of those for each package.
@@ -245,7 +239,6 @@ func newFit(t *requirementTable, packages []installed) *fit {
 	w.settle(f.root) // never fails: everything can stay
 	f.dropIdle()
 	f.countMoves()
-	f.reach = slices.Clone(f.root)
 	return f
 }
 
@@ -285,7 +278,7 @@ func poolFits(fits []*fit) *fit {
 	for i := range n {
 		set := f.part(f.root, i)
 		for _, one := range fits {
-			for release := range one.part(one.reach, i).each {
+			for release := range one.part(one.root, i).each {
 				if release != one.running[i] {
 					set.add(release)
 				}
@@ -343,20 +336,18 @@ func (f *fit) dropIdle() {
 	}
 }
 
-// ruleOut takes releases out of reach that no upgrades of the deployment can go
-// to, whatever the slots.
-func (f *fit) ruleOut(i int, releases releaseSet) {
-	newSearch(f).ruleOut(f.reach, i, releases)
-}
-
-// reaches reports whether one of the releases may be in reach.
-func (f *fit) reaches(i int, releases releaseSet) bool {
-	for n, word := range f.part(f.reach, i) {
-		if word&releases[n] != 0 {
-			return true
+// goes reports whether package i can move to a release when the others end up as
+// in to.
+func (f *fit) goes(i, release int, to []int) bool {
+	if !f.part(f.root, i).has(release) {
+		return false
+	}
+	for _, a := range f.arcs[i] {
+		if !a.match.of(release).has(to[a.to]) {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 // allows reports whether rule 3 allows the upgrades that take each package of
@@ -364,17 +355,9 @@ func (f *fit) reaches(i int, releases releaseSet) bool {
 // and on a package that moves holds. What was broken before and is not touched
 // does not count.
 func (f *fit) allows(to []int) bool {
-	for i, release := range to {
-		if !f.part(f.root, i).has(release) {
+	for i, release := range to { // the packages that move look at those that stay
+		if release != f.running[i] && !f.goes(i, release, to) {
 			return false
-		}
-		if release == f.running[i] {
-			continue // the packages that move look at those that stay
-		}
-		for _, a := range f.arcs[i] {
-			if !a.match.of(release).has(to[a.to]) {
-				return false
-			}
 		}
 	}
 	return true
@@ -391,9 +374,10 @@ type search struct {
 	clashes []int
 	// short: some sets of upgrades were passed over for want of slots.
 	short bool
-	// steps counts the levels looked at. After limit of them the search gives up,
-	// and has no answer.
-	steps, limit int
+	// work counts what the search does, in steps that take about the same time.
+	// When it comes to more than the limit the search gives up, without an answer.
+	// Counting steps and not time gives the same answers on every machine.
+	work, limit int
 
 	// What an answer may cost, set by the plan: a package that is in the plan
 	// already costs nothing, nor does a release whose slot is taken.
@@ -448,6 +432,7 @@ func (w *search) narrowAround(all releaseSet) bool {
 			}
 			for m, word := range set {
 				for ; word != 0 && other[k]&^matched != 0; word &= word - 1 {
+					w.work++
 					matched |= a.match.bits[(64*m+bits.TrailingZeros64(word))*a.match.words+k]
 				}
 			}
@@ -500,8 +485,10 @@ func (w *search) level(n int) releaseSet {
 // deployment as the plan has it so far, that take package i to one of the
 // releases in goals, and that take at most slots slots more. It returns the
 // release of every package then, or nil when there are no such upgrades. It
-// tries the releases in goals before anything else.
+// tries the releases in goals before anything else. When it gives up, it returns
+// nil although there may be some.
 func (w *search) find(from releaseSet, i int, goals releaseSet, slots int) []int {
+	w.short, w.work = false, 0
 	all := w.level(0)
 	copy(all, from)
 	set, left := w.fit.part(all, i), uint64(0)
@@ -514,18 +501,17 @@ func (w *search) find(from releaseSet, i int, goals releaseSet, slots int) []int
 	}
 	w.changed(i)
 	clear(w.clashes)
-	w.short, w.steps = false, 0
 	return w.try(0, i, slots)
 }
 
-func (w *search) gaveUp() bool { return w.steps > w.limit }
+func (w *search) gaveUp() bool { return w.work > w.limit }
 
 // try answers for the sets of a level. A package that cannot stay has to move,
 // so it tries each release left of one such package after the other; when every
 // one has a single release left, the others can all stay, and that is an answer.
 func (w *search) try(level, next, slots int) []int {
 	f, all := w.fit, w.level(level)
-	if w.steps++; w.gaveUp() {
+	if w.work += len(all); w.gaveUp() {
 		w.forget()
 		return nil
 	}
@@ -616,6 +602,7 @@ func (w *search) afford(all releaseSet, slots int) bool {
 		set := f.part(all, i)
 		counted := !set.has(f.running[i]) && !w.free(all, i)
 		for release := range set.each {
+			w.work++
 			if release == f.running[i] {
 				continue
 			}

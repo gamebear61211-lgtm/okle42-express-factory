@@ -158,7 +158,7 @@ func (v *server) complete(r *http.Request, e endpoint, key string, req request, 
 	if failed != nil {
 		return refused(failed)
 	}
-	if caller != e.caller {
+	if !e.allows(caller) {
 		return refused(errForbidden)
 	}
 	if e.known != nil && !e.known(s) {
@@ -183,7 +183,7 @@ func (v *server) complete(r *http.Request, e endpoint, key string, req request, 
 	if req.day() < s.day {
 		failed = refuse(http.StatusConflict, "stale_time", "day %d is before day %d", req.day(), s.day)
 	} else {
-		status, response, failed = req.prepare(s)
+		status, response, failed = req.prepare(s, caller)
 	}
 	if failed != nil {
 		status, response = failed.status, failed.body()
@@ -263,7 +263,7 @@ func (v *server) read(w http.ResponseWriter, r *http.Request, read reader) {
 
 // visibleDeployment finds a deployment ops or its own team asks for.
 func (s *state) visibleDeployment(caller, id string) (*deployment, *refusal) {
-	if caller == feed || caller == scanner {
+	if !opsOrTeam(caller) {
 		return nil, errForbidden
 	}
 	d := s.deployments[id]
@@ -274,20 +274,20 @@ func (s *state) visibleDeployment(caller, id string) (*deployment, *refusal) {
 }
 
 type exposureRow struct {
-	DeploymentID string  `json:"deployment_id"`
-	AdvisoryID   string  `json:"advisory_id"`
-	Package      string  `json:"package"`
-	Version      version `json:"version"`
-	OpenedDay    int64   `json:"opened_day"`
-	FixBy        int64   `json:"fix_by"`
-	Exploited    bool    `json:"exploited"`
-	Overdue      bool    `json:"overdue"`
+	DeploymentID string `json:"deployment_id"`
+	AdvisoryID   string `json:"advisory_id"`
+	packageID
+	Version   version `json:"version"`
+	OpenedDay int64   `json:"opened_day"`
+	FixBy     int64   `json:"fix_by"`
+	Exploited bool    `json:"exploited"`
+	Overdue   bool    `json:"overdue"`
 }
 
 var limitText = regexp.MustCompile(`^[1-9][0-9]{0,2}$`)
 
 func readExposures(s *state, caller string, query url.Values) (any, *refusal) {
-	if caller == feed || caller == scanner {
+	if !opsOrTeam(caller) {
 		return nil, errForbidden
 	}
 	limit := 100
@@ -304,6 +304,10 @@ func readExposures(s *state, caller string, query url.Values) (any, *refusal) {
 		if !idText.MatchString(afterDeployment) || !idText.MatchString(afterAdvisory) {
 			return nil, invalid(errors.New("after must be <deployment_id>/<advisory_id>"))
 		}
+	}
+	ecosystem := query.Get("ecosystem")
+	if query.Has("ecosystem") && !isEcosystem(ecosystem) {
+		return nil, invalid(errors.New("ecosystem must be plain, wren, heron or crane"))
 	}
 	deployments := s.order
 	if query.Has("deployment_id") {
@@ -332,11 +336,14 @@ list:
 			open = open[i:]
 		}
 		for _, e := range open {
+			if ecosystem != "" && e.advisory.Ecosystem != ecosystem {
+				continue
+			}
 			if len(rows) == limit {
 				more = true
 				break list
 			}
-			rows = append(rows, exposureRow{d.ID, e.advisory.ID, e.advisory.Package, e.version,
+			rows = append(rows, exposureRow{d.ID, e.advisory.ID, e.advisory.packageID, e.version,
 				e.openedDay, e.fixBy, e.advisory.ExploitedDay != nil, s.day > e.fixBy})
 		}
 	}

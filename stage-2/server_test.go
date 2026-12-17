@@ -20,12 +20,12 @@ func TestHealthAndUnknownRoutes(t *testing.T) {
 func TestCallers(t *testing.T) {
 	s := start(t)
 	posts := map[string]string{"/releases": "F", "/advisories": "F", "/advisories/A/exploited": "F",
-		"/deployments/d1/scans": "S", "/deployments/d1/changes": "O", "/tokens": "O", "/plans": "O"}
+		"/deployments/d1/scans": "S", "/deployments/d1/changes": "O", "/tokens": "O", "/plans": "O", "/yanks": "F", "/freezes": "O T1"}
 	for target, allowed := range posts {
 		s.want(s.post(target, "", `{}`), 401, "unauthenticated")
 		s.want(s.post(target, "nobody", `{}`), 401, "unauthenticated")
 		for _, token := range []string{"F", "S", "O", "T1"} {
-			if token != allowed {
+			if !strings.Contains(allowed, token) {
 				s.want(s.post(target, token, `{}`), 403, "forbidden")
 			}
 		}
@@ -136,7 +136,7 @@ func TestInvalidResetChangesNothing(t *testing.T) {
 func TestAdvisoryResponses(t *testing.T) {
 	s := start(t)
 	body := `{"advisory_id":"A1","package":"libz","ranges":[{"introduced":null,"fixed":"1.2.0"}],"severity":75,"likelihood":120,"day":3}`
-	want := `{"advisory":{"advisory_id":"A1","package":"libz","ranges":[{"introduced":null,"fixed":"1.2.0"}],"severity":75,"likelihood":120,"published_day":3,"exploited_day":null}}`
+	want := `{"advisory":{"advisory_id":"A1","ecosystem":"plain","package":"libz","ranges":[{"introduced":null,"fixed":"1.2.0"}],"severity":75,"likelihood":120,"published_day":3,"exploited_day":null}}`
 	s.want(s.post("/advisories", "F", body), 201, want)
 	s.want(s.post("/advisories", "F", body), 409, "already_exists")
 	s.want(s.get("/advisories/A1", "O"), 200, want)
@@ -157,7 +157,7 @@ func TestExposuresOpenAndClose(t *testing.T) {
 	}
 	s.scan("d1", 4, libz("1.1.0")) // still inside: the same exposure
 	s.want(s.get("/exposures?deployment_id=d1", "T1"), 200, `{"exposures":[{"deployment_id":"d1","advisory_id":"A",
-		"package":"libz","version":"1.1.0","opened_day":2,"fix_by":32,"exploited":false,"overdue":false}],"has_more":false}`)
+		"ecosystem":"plain","package":"libz","version":"1.1.0","opened_day":2,"fix_by":32,"exploited":false,"overdue":false}],"has_more":false}`)
 	s.scan("d1", 5, libz("1.2.0"))
 	s.scan("d2", 5, `[]`)
 	if got := s.exposures(""); got != "" {
@@ -286,7 +286,7 @@ func TestChangeKeepsFixBy(t *testing.T) {
 	s.advise("A", 75, 0, z12)
 	before := s.get("/exposures", "O")
 	s.want(s.post("/deployments/d1/changes", "O", `{"day":20,"criticality":5,"windows":[4,1]}`), 200,
-		`{"deployment":{"deployment_id":"d1","team_id":"t1","criticality":5,"windows":[4,1],"packages":[{"package":"libz","version":"1.0.0"}],"last_scan_day":0}}`)
+		`{"deployment":{"deployment_id":"d1","team_id":"t1","criticality":5,"windows":[4,1],"packages":[{"ecosystem":"plain","package":"libz","version":"1.0.0"}],"last_scan_day":0}}`)
 	if after := s.get("/exposures", "O"); after != before {
 		t.Errorf("%s became %s", before.raw, after.raw)
 	}
@@ -313,8 +313,10 @@ func TestConcurrentRequestsTakeEffectOnce(t *testing.T) {
 		"/advisories": {"F", `{"advisory_id":"A%d","package":"libz","ranges":[{"introduced":null,"fixed":null}],"severity":1,"likelihood":1,"day":0}`, "already_exists"},
 		"/plans":      {"O", `{"day":%d,"slots":3}`, "already_planned"},
 		"/tokens":     {"O", `{"team_id":"t1","token":"new%d","day":0}`, "token_taken"},
+		"/yanks":      {"F", `{"ecosystem":"wren","package":"old","version":"%d.0.0","day":0}`, "already_yanked"},
 	} {
 		s := start(t) // its own: an accepted plan makes earlier days stale
+		s.releaseIn(wren, "old", 0, "0.0.0", "1.0.0")
 		same := race(s, target, c[0], fmt.Sprintf(c[1], 0), func(int) string { return "same" + target })
 		if len(same) != 1 {
 			t.Errorf("%s: one key got %d answers", target, len(same))

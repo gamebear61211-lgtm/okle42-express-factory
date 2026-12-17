@@ -21,6 +21,12 @@ func busy(t *testing.T) *service {
 	s.want(s.post("/deployments/d3/changes", "O", `{"day":3,"windows":[6,2,3]}`), 200, "")
 	s.want(s.post("/tokens", "O", `{"team_id":"t2","token":"N2","day":3}`), 200, "")
 	s.want(s.do("POST", "/plans", "O", "plan", `{"day":3,"slots":5}`), 201, "")
+	s.releaseIn(heron, "libh", 4, "1.0", "1.1", "1.2", "1.3")
+	s.adviseIn(heron, "libh", "H", 60, 4, below("1.1"))
+	s.scan("d2", 4, `[`+runs(heron, "libh", "1.0.0")+`]`)
+	s.scan("d3", 4, `[`+runs(heron, "libh", "1.0")+`,`+runs(plain, "libz", "1.1.0")+`]`)
+	s.want(s.post("/yanks", "F", `{`+in(heron, "libh")+`,"version":"1.1.0","day":4}`), 200, "")
+	s.want(s.post("/freezes", "T1", `{"deployment_id":"d1","from":10,"until":10,"day":5}`), 201, "")
 	s.want(s.do("POST", "/releases", "F", "kept\xff", `{"package":"a","version":"1.0.0","day":9}`), 201, "")
 	return s
 }

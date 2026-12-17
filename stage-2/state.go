@@ -17,8 +17,8 @@ const (
 func teamCaller(teamID string) string { return "team:" + teamID }
 
 type advisory struct {
-	ID           string         `json:"advisory_id"`
-	Package      string         `json:"package"`
+	ID string `json:"advisory_id"`
+	packageID
 	Ranges       []versionRange `json:"ranges"`
 	Severity     int64          `json:"severity"`
 	Likelihood   int64          `json:"likelihood"`
@@ -44,7 +44,7 @@ func daysToFix(severity int64) int64 {
 }
 
 type installed struct {
-	Package string  `json:"package"`
+	packageID
 	Version version `json:"version"`
 }
 
@@ -56,13 +56,14 @@ type deployment struct {
 	Packages    []installed `json:"packages"` // by package
 	LastScanDay *int64      `json:"last_scan_day"`
 
-	open []exposure // by advisory id
+	open    []exposure // by advisory id
+	freezes []freeze
 }
 
 // runs returns the version of a package the deployment runs.
-func (d *deployment) runs(name string) (version, bool) {
-	i, found := slices.BinarySearchFunc(d.Packages, name, func(p installed, name string) int {
-		return strings.Compare(p.Package, name)
+func (d *deployment) runs(id packageID) (version, bool) {
+	i, found := slices.BinarySearchFunc(d.Packages, id, func(p installed, id packageID) int {
+		return comparePackages(p.packageID, id)
 	})
 	if !found {
 		return version{}, false
@@ -76,7 +77,16 @@ func (d *deployment) openAdvisory(id string) (int, bool) {
 	})
 }
 
-func (d *deployment) windowed(day int64) bool { return slices.Contains(d.Windows, day%7) }
+// freeze keeps plans from upgrading a deployment from a day until another, both
+// included.
+type freeze struct{ from, until int64 }
+
+// plannable reports whether a plan may upgrade the deployment on a day: the day
+// is in its windows and in none of its freezes.
+func (d *deployment) plannable(day int64) bool {
+	return slices.Contains(d.Windows, day%7) &&
+		!slices.ContainsFunc(d.freezes, func(f freeze) bool { return f.from <= day && day <= f.until })
+}
 
 type exposure struct {
 	advisory  *advisory
@@ -114,10 +124,10 @@ type state struct {
 	tokenOf     map[string]string
 	taken       map[string]bool // every token any caller holds or has held
 	deployments map[string]*deployment
-	order       []*deployment // by id
-	releases    map[string][]version
+	order       []*deployment           // by id
+	releases    map[packageID][]release // oldest first
 	advisories  map[string]*advisory
-	byPackage   map[string][]*advisory
+	byPackage   map[packageID][]*advisory
 	planned     map[int64]int64 // the slots of each day that has a plan
 	answers     map[answerKey]answer
 }
@@ -128,9 +138,9 @@ func newState(r *resetRequest) *state {
 		tokenOf:     map[string]string{},
 		taken:       map[string]bool{},
 		deployments: map[string]*deployment{},
-		releases:    map[string][]version{},
+		releases:    map[packageID][]release{},
 		advisories:  map[string]*advisory{},
-		byPackage:   map[string][]*advisory{},
+		byPackage:   map[packageID][]*advisory{},
 		planned:     map[int64]int64{},
 		answers:     map[answerKey]answer{},
 	}
@@ -172,22 +182,27 @@ func (s *state) giveToken(caller, token string) {
 	s.callers[token], s.tokenOf[caller], s.taken[token] = caller, token, true
 }
 
-func (s *state) released(name string, v version) bool {
-	_, found := slices.BinarySearchFunc(s.releases[name], v, version.compare)
-	return found
+// released finds the release that is the same version as v, however it is
+// written, or nil.
+func (s *state) released(id packageID, v version) *release {
+	i, found := findRelease(s.releases[id], v)
+	if !found {
+		return nil
+	}
+	return &s.releases[id][i]
 }
 
-func (s *state) addRelease(name string, v version) {
-	i, _ := slices.BinarySearchFunc(s.releases[name], v, version.compare)
-	s.releases[name] = slices.Insert(s.releases[name], i, v)
+func (s *state) addRelease(id packageID, v version) {
+	i, _ := findRelease(s.releases[id], v)
+	s.releases[id] = slices.Insert(s.releases[id], i, release{version: v})
 }
 
 // addAdvisory publishes an advisory and opens its exposures.
 func (s *state) addAdvisory(a *advisory) {
 	s.advisories[a.ID] = a
-	s.byPackage[a.Package] = append(s.byPackage[a.Package], a)
+	s.byPackage[a.packageID] = append(s.byPackage[a.packageID], a)
 	for _, d := range s.order {
-		if v, runs := d.runs(a.Package); runs && a.covers(v) {
+		if v, runs := d.runs(a.packageID); runs && a.covers(v) {
 			i, _ := d.openAdvisory(a.ID)
 			d.open = slices.Insert(d.open, i, newExposure(a, v, a.PublishedDay))
 		}
@@ -199,11 +214,12 @@ func newExposure(a *advisory, v version, day int64) exposure {
 }
 
 // scan replaces what a deployment runs, and opens and closes its exposures. An
-// exposure that still holds keeps its opening and fix-by days.
+// exposure that still holds keeps its opening and fix-by days, and takes the
+// version as this scan writes it.
 func (s *state) scan(d *deployment, packages []installed, day int64) {
 	var open []exposure
 	for _, p := range packages {
-		for _, a := range s.byPackage[p.Package] {
+		for _, a := range s.byPackage[p.packageID] {
 			if !a.covers(p.Version) {
 				continue
 			}

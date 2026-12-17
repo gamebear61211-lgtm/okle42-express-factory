@@ -39,17 +39,24 @@ type request interface {
 	day() int64
 	// prepare checks the state the request needs and returns the accepted
 	// response, changing nothing.
-	prepare(s *state) (int, any, *refusal)
+	prepare(s *state, caller string) (int, any, *refusal)
 	// apply makes the accepted request's change.
 	apply(s *state)
 }
 
 // endpoint is one POST endpoint of §12, for the ids of one path.
 type endpoint struct {
-	caller string            // who may call it
+	allows func(caller string) bool
 	known  func(*state) bool // whether the ids in the path exist; nil without ids
 	parse  func(*object) request
 }
+
+// only allows one caller, and opsOrTeam ops and every team.
+func only(caller string) func(string) bool {
+	return func(c string) bool { return c == caller }
+}
+
+func opsOrTeam(caller string) bool { return caller != feed && caller != scanner }
 
 func findEndpoint(path string) (endpoint, bool) {
 	part := strings.Split(strings.TrimPrefix(path, "/"), "/")
@@ -57,26 +64,30 @@ func findEndpoint(path string) (endpoint, bool) {
 	case 1:
 		switch part[0] {
 		case "releases":
-			return endpoint{feed, nil, parseRelease}, true
+			return endpoint{only(feed), nil, parseRelease}, true
+		case "yanks":
+			return endpoint{only(feed), nil, parseYank}, true
+		case "freezes":
+			return endpoint{opsOrTeam, nil, parseFreeze}, true
 		case "advisories":
-			return endpoint{feed, nil, parseAdvisory}, true
+			return endpoint{only(feed), nil, parseAdvisory}, true
 		case "tokens":
-			return endpoint{ops, nil, parseToken}, true
+			return endpoint{only(ops), nil, parseToken}, true
 		case "plans":
-			return endpoint{ops, nil, parsePlan}, true
+			return endpoint{only(ops), nil, parsePlan}, true
 		}
 	case 3:
 		id := part[1]
 		deploymentKnown := func(s *state) bool { return s.deployments[id] != nil }
 		switch part[0] + "/" + part[2] {
 		case "advisories/exploited":
-			return endpoint{feed, func(s *state) bool { return s.advisories[id] != nil },
+			return endpoint{only(feed), func(s *state) bool { return s.advisories[id] != nil },
 				func(o *object) request { return parseExploited(o, id) }}, true
 		case "deployments/scans":
-			return endpoint{scanner, deploymentKnown,
+			return endpoint{only(scanner), deploymentKnown,
 				func(o *object) request { return parseScan(o, id) }}, true
 		case "deployments/changes":
-			return endpoint{ops, deploymentKnown,
+			return endpoint{only(ops), deploymentKnown,
 				func(o *object) request { return parseChange(o, id) }}, true
 		}
 	}
@@ -90,27 +101,37 @@ func (e endpoint) parseRequest(raw []byte) (request, error) {
 	return req, o.done()
 }
 
-func (o *object) day() int64          { return o.integer("day", 0, maxDay) }
-func (o *object) packageName() string { return o.text("package", packageText.MatchString) }
+func (o *object) day() int64 { return o.integer("day", 0, maxDay) }
 func (o *object) id(name string) string {
 	return o.text(name, idText.MatchString)
 }
 
-func (o *object) version(name string) version {
+// packageRef reads the package and, when there is one, its ecosystem.
+func (o *object) packageRef() packageRef {
+	var r packageRef
+	if o.has("ecosystem") {
+		r.Ecosystem = o.text("ecosystem", isEcosystem)
+	}
+	r.Name = o.text("package", packageText.MatchString)
+	return r
+}
+
+// version reads a version of an ecosystem.
+func (o *object) version(name, ecosystem string) version {
 	s, _ := o.take(name).(string)
-	v, ok := parseVersion(plain, s)
+	v, ok := parseVersion(ecosystem, s)
 	if !ok {
-		o.fail("%s is not a version", name)
+		o.fail("%s is not a version of its ecosystem", name)
 	}
 	return v
 }
 
-func (o *object) optionalVersion(name string) *version {
+func (o *object) optionalVersion(name, ecosystem string) *version {
 	if v, present := o.fields[name]; present && v == nil {
 		o.read++
 		return nil
 	}
-	v := o.version(name)
+	v := o.version(name, ecosystem)
 	return &v
 }
 
@@ -135,31 +156,67 @@ func (o *object) windows() []int64 {
 // --- POST /releases
 
 type releaseRequest struct {
-	Package string  `json:"package"`
+	packageRef
 	Version version `json:"version"`
 	Day     int64   `json:"day"`
 }
 
 func parseRelease(o *object) request {
-	return &releaseRequest{o.packageName(), o.version("version"), o.day()}
+	p := o.packageRef()
+	return &releaseRequest{p, o.version("version", p.id().Ecosystem), o.day()}
 }
 
 func (r *releaseRequest) day() int64 { return r.Day }
 
-func (r *releaseRequest) prepare(s *state) (int, any, *refusal) {
-	if s.released(r.Package, r.Version) {
-		return 0, nil, refuse(http.StatusConflict, "already_released", "%s %s is already released", r.Package, r.Version)
-	}
-	return http.StatusCreated, map[string]any{"release": r}, nil
+// releaseRecord is how answers name a release.
+type releaseRecord struct {
+	packageID
+	Version version `json:"version"`
+	Day     int64   `json:"day"`
 }
 
-func (r *releaseRequest) apply(s *state) { s.addRelease(r.Package, r.Version) }
+func (r *releaseRequest) prepare(s *state, _ string) (int, any, *refusal) {
+	if s.released(r.id(), r.Version) != nil {
+		return 0, nil, refuse(http.StatusConflict, "already_released", "%s %s is already released", r.Name, r.Version)
+	}
+	return http.StatusCreated, map[string]any{"release": releaseRecord{r.id(), r.Version, r.Day}}, nil
+}
+
+func (r *releaseRequest) apply(s *state) { s.addRelease(r.id(), r.Version) }
+
+// --- POST /yanks
+
+type yankRequest struct {
+	packageRef
+	Version version `json:"version"`
+	Day     int64   `json:"day"`
+}
+
+func parseYank(o *object) request {
+	p := o.packageRef()
+	return &yankRequest{p, o.version("version", p.id().Ecosystem), o.day()}
+}
+
+func (r *yankRequest) day() int64 { return r.Day }
+
+func (r *yankRequest) prepare(s *state, _ string) (int, any, *refusal) {
+	release := s.released(r.id(), r.Version)
+	if release == nil {
+		return 0, nil, refuse(http.StatusConflict, "unknown_release", "%s %s has not been released", r.Name, r.Version)
+	}
+	if release.yanked {
+		return 0, nil, refuse(http.StatusConflict, "already_yanked", "%s %s is already yanked", r.Name, release.version)
+	}
+	return http.StatusOK, map[string]any{"yank": releaseRecord{r.id(), release.version, r.Day}}, nil
+}
+
+func (r *yankRequest) apply(s *state) { s.released(r.id(), r.Version).yanked = true }
 
 // --- POST /advisories
 
 type advisoryRequest struct {
-	AdvisoryID string         `json:"advisory_id"`
-	Package    string         `json:"package"`
+	AdvisoryID string `json:"advisory_id"`
+	packageRef
 	Ranges     []versionRange `json:"ranges"`
 	Severity   int64          `json:"severity"`
 	Likelihood int64          `json:"likelihood"`
@@ -169,13 +226,14 @@ type advisoryRequest struct {
 func parseAdvisory(o *object) request {
 	r := &advisoryRequest{
 		AdvisoryID: o.id("advisory_id"),
-		Package:    o.packageName(),
+		packageRef: o.packageRef(),
 		Severity:   o.integer("severity", 0, 100),
 		Likelihood: o.integer("likelihood", 0, 1000),
 		Day:        o.day(),
 	}
+	ecosystem := r.id().Ecosystem
 	o.objects("ranges", func(item *object) {
-		one := versionRange{item.optionalVersion("introduced"), item.optionalVersion("fixed")}
+		one := versionRange{item.optionalVersion("introduced", ecosystem), item.optionalVersion("fixed", ecosystem)}
 		if one.Introduced != nil && one.Fixed != nil && one.Introduced.compare(*one.Fixed) >= 0 {
 			item.fail("introduced must be older than fixed")
 		}
@@ -188,13 +246,13 @@ func parseAdvisory(o *object) request {
 }
 
 func (r *advisoryRequest) advisory() *advisory {
-	return &advisory{ID: r.AdvisoryID, Package: r.Package, Ranges: r.Ranges,
+	return &advisory{ID: r.AdvisoryID, packageID: r.id(), Ranges: r.Ranges,
 		Severity: r.Severity, Likelihood: r.Likelihood, PublishedDay: r.Day}
 }
 
 func (r *advisoryRequest) day() int64 { return r.Day }
 
-func (r *advisoryRequest) prepare(s *state) (int, any, *refusal) {
+func (r *advisoryRequest) prepare(s *state, _ string) (int, any, *refusal) {
 	if s.advisories[r.AdvisoryID] != nil {
 		return 0, nil, refuse(http.StatusConflict, "already_exists", "advisory %s already exists", r.AdvisoryID)
 	}
@@ -214,7 +272,7 @@ func parseExploited(o *object, id string) request { return &exploitedRequest{id,
 
 func (r *exploitedRequest) day() int64 { return r.Day }
 
-func (r *exploitedRequest) prepare(s *state) (int, any, *refusal) {
+func (r *exploitedRequest) prepare(s *state, _ string) (int, any, *refusal) {
 	a := *s.advisories[r.advisoryID]
 	if a.ExploitedDay != nil {
 		return 0, nil, refuse(http.StatusConflict, "already_exploited", "advisory %s is already flagged", a.ID)
@@ -229,36 +287,45 @@ func (r *exploitedRequest) apply(s *state) { s.advisories[r.advisoryID].Exploite
 
 type scanRequest struct {
 	deploymentID string
-	Day          int64       `json:"day"`
-	Packages     []installed `json:"packages"` // in the order of the body
+	Day          int64     `json:"day"`
+	Packages     []scanned `json:"packages"` // in the order of the body
+}
+
+type scanned struct {
+	packageRef
+	Version version `json:"version"`
 }
 
 func parseScan(o *object, id string) request {
-	r := &scanRequest{deploymentID: id, Day: o.day(), Packages: []installed{}}
-	seen := map[string]bool{}
+	r := &scanRequest{deploymentID: id, Day: o.day(), Packages: []scanned{}}
+	seen := map[packageID]bool{}
 	o.objects("packages", func(item *object) {
-		p := installed{item.packageName(), item.version("version")}
-		if seen[p.Package] {
-			item.fail("package %s is listed twice", p.Package)
+		p := item.packageRef()
+		if seen[p.id()] {
+			item.fail("%s %s is listed twice", p.id().Ecosystem, p.Name)
 		}
-		seen[p.Package] = true
-		r.Packages = append(r.Packages, p)
+		seen[p.id()] = true
+		r.Packages = append(r.Packages, scanned{p, item.version("version", p.id().Ecosystem)})
 	})
 	return r
 }
 
+// sorted is what the deployment runs, as its record lists it.
 func (r *scanRequest) sorted() []installed {
-	packages := slices.Clone(r.Packages)
-	slices.SortFunc(packages, func(a, b installed) int { return strings.Compare(a.Package, b.Package) })
+	packages := make([]installed, len(r.Packages))
+	for i, p := range r.Packages {
+		packages[i] = installed{p.id(), p.Version}
+	}
+	slices.SortFunc(packages, func(a, b installed) int { return comparePackages(a.packageID, b.packageID) })
 	return packages
 }
 
 func (r *scanRequest) day() int64 { return r.Day }
 
-func (r *scanRequest) prepare(s *state) (int, any, *refusal) {
+func (r *scanRequest) prepare(s *state, _ string) (int, any, *refusal) {
 	for _, p := range r.Packages {
-		if !s.released(p.Package, p.Version) {
-			return 0, nil, refuse(http.StatusConflict, "unknown_release", "%s %s has not been released", p.Package, p.Version)
+		if s.released(p.id(), p.Version) == nil {
+			return 0, nil, refuse(http.StatusConflict, "unknown_release", "%s %s has not been released", p.Name, p.Version)
 		}
 	}
 	d := *s.deployments[r.deploymentID]
@@ -303,13 +370,44 @@ func (r *changeRequest) change(d *deployment) {
 	}
 }
 
-func (r *changeRequest) prepare(s *state) (int, any, *refusal) {
+func (r *changeRequest) prepare(s *state, _ string) (int, any, *refusal) {
 	d := *s.deployments[r.deploymentID]
 	r.change(&d)
 	return http.StatusOK, map[string]any{"deployment": d}, nil
 }
 
 func (r *changeRequest) apply(s *state) { r.change(s.deployments[r.deploymentID]) }
+
+// --- POST /freezes
+
+type freezeRequest struct {
+	DeploymentID string `json:"deployment_id"`
+	From         int64  `json:"from"`
+	Until        int64  `json:"until"`
+	Day          int64  `json:"day"`
+}
+
+func parseFreeze(o *object) request {
+	r := &freezeRequest{o.id("deployment_id"), o.integer("from", 0, maxDay), o.integer("until", 0, maxDay), o.day()}
+	if r.From < r.Day || r.Until < r.From {
+		o.fail("a freeze runs from a day that is not before day, until one that is not before from")
+	}
+	return r
+}
+
+func (r *freezeRequest) day() int64 { return r.Day }
+
+func (r *freezeRequest) prepare(s *state, caller string) (int, any, *refusal) {
+	if _, failed := s.visibleDeployment(caller, r.DeploymentID); failed != nil {
+		return 0, nil, failed
+	}
+	return http.StatusCreated, map[string]any{"freeze": r}, nil
+}
+
+func (r *freezeRequest) apply(s *state) {
+	d := s.deployments[r.DeploymentID]
+	d.freezes = append(d.freezes, freeze{r.From, r.Until})
+}
 
 // --- POST /tokens
 
@@ -341,7 +439,7 @@ func (r *tokenRequest) caller() string {
 
 func (r *tokenRequest) day() int64 { return r.Day }
 
-func (r *tokenRequest) prepare(s *state) (int, any, *refusal) {
+func (r *tokenRequest) prepare(s *state, _ string) (int, any, *refusal) {
 	if _, known := s.tokenOf[r.caller()]; !known {
 		return 0, nil, refuse(http.StatusNotFound, "not_found", "there is no team %s", r.TeamID)
 	}
@@ -370,7 +468,7 @@ func parsePlan(o *object) request {
 
 func (r *planRequest) day() int64 { return r.Day }
 
-func (r *planRequest) prepare(s *state) (int, any, *refusal) {
+func (r *planRequest) prepare(s *state, _ string) (int, any, *refusal) {
 	if _, planned := s.planned[r.Day]; planned {
 		return 0, nil, refuse(http.StatusConflict, "already_planned", "day %d already has a plan", r.Day)
 	}

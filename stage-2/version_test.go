@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-var ecosystems = []string{plain, wren, heron, crane}
-
 func parsed(t *testing.T, ecosystem, text string) version {
 	t.Helper()
 	v, ok := parseVersion(ecosystem, text)

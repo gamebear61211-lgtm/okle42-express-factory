@@ -47,6 +47,9 @@ func (v *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 			return
 		}
+		if serveDashboard(w, path) {
+			return
+		}
 		if path == "/_test/export" {
 			v.export(w)
 			return

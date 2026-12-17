@@ -9,6 +9,7 @@ docker build -t exposure-stage-2 . && docker run -d --name exposure-stage-2 -e P
 ```
 
 `GET http://localhost:8080/health` returns `200` once the service is ready.
+The operations dashboard is at `http://localhost:8080/dashboard`; it asks for the ops token.
 `PORT` is the only setting. The service makes no outbound connections.
 
 ## Data

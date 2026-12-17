@@ -150,7 +150,7 @@ type exposureRowText struct {
 func counted(d *deployment, day int64) []*exposedTo {
 	var list []*exposedTo
 	for _, e := range d.exposed {
-		if e.open() && !d.accepts(e.advisory, day) {
+		if e.open() && e.acceptedUntil(day) == nil {
 			list = append(list, e)
 		}
 	}

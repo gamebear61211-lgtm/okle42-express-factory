@@ -701,10 +701,12 @@ func (r *tokenRequest) apply(s *state) { s.giveToken(r.caller(), r.Token) }
 type planRequest struct {
 	Day   int64 `json:"day"`
 	Slots int64 `json:"slots"`
+
+	upgrades []upgrade // the answer, from prepare or recall
 }
 
 func parsePlan(o *object) request {
-	return &planRequest{o.day(), o.integer("slots", 0, 1000)}
+	return &planRequest{Day: o.day(), Slots: o.integer("slots", 0, 1000)}
 }
 
 func (r *planRequest) day() int64 { return r.Day }
@@ -713,16 +715,19 @@ func (r *planRequest) prepare(s *state, _ string) (int, any, *refusal) {
 	if _, planned := s.planned[r.Day]; planned {
 		return 0, nil, refuse(http.StatusConflict, "already_planned", "day %d already has a plan", r.Day)
 	}
+	r.upgrades = plan(s, r.Day, int(r.Slots))
 	return http.StatusCreated, map[string]any{"plan": struct {
 		Day      int64     `json:"day"`
 		Slots    int64     `json:"slots"`
 		Upgrades []upgrade `json:"upgrades"`
-	}{r.Day, r.Slots, plan(s, r.Day, int(r.Slots))}}, nil
+	}{r.Day, r.Slots, r.upgrades}}, nil
 }
 
-// apply only notes the day and its slots: the upgrades are in the recorded
-// response, and a plan changes nothing a deployment runs.
-func (r *planRequest) apply(s *state) { s.planned[r.Day] = r.Slots }
+// apply only notes what was planned: a plan changes nothing a deployment runs.
+func (r *planRequest) apply(s *state) {
+	s.planned[r.Day] = r.Slots
+	s.remember(madePlan{r.Day, r.upgrades})
+}
 
 // --- POST /_test/reset
 

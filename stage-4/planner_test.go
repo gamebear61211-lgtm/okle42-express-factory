@@ -354,7 +354,7 @@ func TestThreatFromALateDay(t *testing.T) {
 		k, late int
 		want    float64
 	}{{0, horizon, horizon}, {0, 0, 5 * horizon}, {0, horizon - 2, horizon + 8}, {horizon - 3, horizon - 2, 3 + 8}, {horizon - 1, 0, 5}} {
-		if got := x.from(c.k, c.late); got != c.want {
+		if got := x.from(c.k, phases{late: c.late}); got != c.want {
 			t.Errorf("from %d, late %d: %v, want %v", c.k, c.late, got, c.want)
 		}
 	}

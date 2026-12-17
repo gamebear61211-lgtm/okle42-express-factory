@@ -389,7 +389,7 @@ func (m *market) adds(o *offer, to []int) (loss float64, ok bool) {
 		}
 		loss += extra - wait
 	}
-	return loss, true
+	return b.trust * loss, true
 }
 
 // buy spends the slots on one choice after another, always the one that is worth

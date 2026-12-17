@@ -432,8 +432,11 @@ func (r running) runs(id packageID) (version, bool) {
 	return r.Packages[i].Version, true
 }
 
-// accepts reports whether the exposure to an advisory is accepted on a day.
-func (d *deployment) accepts(a *advisory, day int64) bool {
-	e := d.exposedTo(a)
-	return e != nil && e.acceptedUntil(day) != nil
+// acceptedUntil is the last day of the acceptances of the exposure to an advisory
+// that cover a day, or nil.
+func (d *deployment) acceptedUntil(a *advisory, day int64) *int64 {
+	if e := d.exposedTo(a); e != nil {
+		return e.acceptedUntil(day)
+	}
+	return nil
 }

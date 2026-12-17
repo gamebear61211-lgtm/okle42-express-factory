@@ -122,7 +122,12 @@ func decode(line []byte) decoded {
 		d.err = fmt.Errorf("a record has the unknown path %s", d.rec.Path)
 		return d
 	}
-	d.req, d.err = d.endpoint.parseRequest(d.rec.Body)
+	if d.req, d.err = d.endpoint.parseRequest(d.rec.Body); d.err != nil {
+		return d
+	}
+	if p, ok := d.req.(*planRequest); ok && d.rec.Status < 300 {
+		d.err = p.recall(d.rec.Response)
+	}
 	return d
 }
 

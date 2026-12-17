@@ -27,7 +27,8 @@ import (
 //  5. Offers that need the same slots are one choice, whichever deployments they
 //     are for. Today's slots go to the choices that are worth most for what they
 //     take, where the worth is what all deployments together lose by waiting for
-//     the later days their groups would use (choose.go).
+//     the later days their groups would use (choose.go). It counts less where an
+//     earlier plan has not shown up in a scan yet (trust.go).
 //  6. Whoever can take upgrades that are paid for takes them, unless they are
 //     expected to weigh more than what runs.
 //  7. Slots that are left go to whatever else would close an open exposure, with
@@ -159,11 +160,16 @@ func expectedFactor(a *advisory, day int64, k int) float64 {
 	return 1 + (exploitedFactor-1)*byThen
 }
 
-// from is the expected weight from day k on of an exposure that is overdue
-// from day late on.
-func (t *threat) from(k, late int) float64 {
+// phases are the days of the horizon on which an exposure changes its weight: it
+// weighs nothing before free, as it is accepted until then, and is overdue from
+// late on.
+type phases struct{ free, late int }
+
+// from is the expected weight of an exposure from day k on.
+func (t *threat) from(k int, p phases) float64 {
+	k = max(k, p.free)
 	return t.before[horizon] - t.before[k] +
-		(overdueFactor-1)*(t.before[horizon]-t.before[max(k, late)])
+		(overdueFactor-1)*(t.before[horizon]-t.before[max(k, p.late)])
 }
 
 // lateFrom is the first day of the horizon on which an exposure with a fix-by
@@ -212,7 +218,7 @@ func newOutlook(s *state, id packageID, day int64) *outlook {
 		for k := range horizon {
 			t.before[k+1] = t.before[k] + float64(a.Severity)*expectedFactor(a, day, k)
 		}
-		weight := t.from(0, lateFrom(day+daysToFix(a.Severity), day))
+		weight := t.from(0, phases{late: lateFrom(day+daysToFix(a.Severity), day)})
 		for j, r := range o.releases {
 			if t.covers[j] {
 				asNew[j] += weight
@@ -247,28 +253,31 @@ func fixDays(d *deployment, day int64, advisories int) []int64 {
 	return days
 }
 
-// lateness is lateFrom for a deployment's exposure to each threat: the open
-// one, or the one that an upgrade today would open.
-func (o *outlook) lateness(fixDays []int64, day int64) []int {
-	late := make([]int, len(o.threats))
+// phases gives those of a deployment's exposure to each threat: the open one, or
+// the one that an upgrade today would open.
+func (o *outlook) phases(d *deployment, fixDays []int64) []phases {
+	all := make([]phases, len(o.threats))
 	for i := range o.threats {
 		a := o.threats[i].advisory
 		fixBy := fixDays[a.number]
 		if fixBy == 0 {
-			fixBy = day + daysToFix(a.Severity)
+			fixBy = o.day + daysToFix(a.Severity)
 		}
-		late[i] = lateFrom(fixBy, day)
+		all[i].late = lateFrom(fixBy, o.day)
+		if until := d.acceptedUntil(a, o.day); until != nil {
+			all[i].free = int(min(*until+1-o.day, horizon))
+		}
 	}
-	return late
+	return all
 }
 
 // weight is what running a release from day k on is expected to weigh, for
 // criticality 1.
-func (o *outlook) weight(release, k int, late []int) float64 {
+func (o *outlook) weight(release, k int, p []phases) float64 {
 	sum := 0.0
 	for i := range o.threats {
 		if o.threats[i].covers[release] {
-			sum += o.threats[i].from(k, late[i])
+			sum += o.threats[i].from(k, p[i])
 		}
 	}
 	return sum
@@ -292,6 +301,7 @@ func (o *outlook) targets(running int) []int {
 type bundle struct {
 	deployment *deployment
 	days       []int // as in job
+	trust      float64
 	fit        *fit
 	jobs       []*job // by package, nil when there is nothing to upgrade to
 
@@ -326,9 +336,9 @@ type job struct {
 	place      int // in the bundle
 	outlook    *outlook
 	running    int
-	late       []int
-	now        float64 // what the running release weighs, for criticality 1
-	days       []int   // the days of the horizon on which a plan may upgrade it
+	phases     []phases // by threat
+	now        float64  // what the running release weighs, for criticality 1
+	days       []int    // the days of the horizon on which a plan may upgrade it
 	targets    []int
 	// saved[i] is the expected weight saved by going to targets[i] today.
 	saved  []float64
@@ -356,7 +366,7 @@ func (j *job) saves(release int) float64 {
 	if i := slices.Index(j.targets, release); i >= 0 {
 		return j.saved[i]
 	}
-	return float64(j.deployment.Criticality) * (j.now - j.outlook.weight(release, 0, j.late))
+	return float64(j.deployment.Criticality) * (j.now - j.outlook.weight(release, 0, j.phases))
 }
 
 // loss is what the job loses when it does not go to a release today but waits for
@@ -412,7 +422,7 @@ func findGroups(s *state, day int64) ([]*group, []*bundle) {
 	outlooks := make([]*outlook, len(ids))
 	inParallel(len(ids), func(i int) { outlooks[i] = newOutlook(s, ids[i], day) })
 
-	table := s.requirementTable()
+	table, trust := s.requirementTable(), s.trust(day)
 	bundles := make([]*bundle, len(s.order))
 	inParallel(len(s.order), func(i int) {
 		d := s.order[i]
@@ -426,12 +436,12 @@ func findGroups(s *state, day int64) ([]*group, []*bundle) {
 			return
 		}
 		fixDays := fixDays(d, day, len(s.advisories))
-		b := &bundle{deployment: d, days: days, fit: d.fitOf(table), jobs: make([]*job, len(d.Packages))}
+		b := &bundle{deployment: d, days: days, trust: trust[i], fit: d.fitOf(table), jobs: make([]*job, len(d.Packages))}
 		b.to = slices.Clone(b.fit.running)
 		bundles[i] = b
 		work := 0
 		for n, p := range d.Packages {
-			if j := newJob(outlooks[known[p.packageID]], d, p.Version, fixDays, days, day); j != nil {
+			if j := newJob(outlooks[known[p.packageID]], d, p.Version, fixDays, days); j != nil {
 				j.bundle, j.place = b, n
 				b.jobs[n] = j
 				b.findOffers(j, &work)
@@ -483,18 +493,18 @@ func (g *group) setSize() {
 }
 
 // newJob returns nil when there is nothing to upgrade to.
-func newJob(o *outlook, d *deployment, runs version, fixDays []int64, days []int, day int64) *job {
+func newJob(o *outlook, d *deployment, runs version, fixDays []int64, days []int) *job {
 	j := &job{deployment: d, outlook: o, running: o.index(runs), days: days}
 	j.targets = o.targets(j.running)
 	if len(j.targets) == 0 {
 		return nil
 	}
-	j.late = o.lateness(fixDays, day)
+	j.phases = o.phases(d, fixDays)
 	criticality := float64(d.Criticality)
-	j.now = o.weight(j.running, 0, j.late)
+	j.now = o.weight(j.running, 0, j.phases)
 	j.saved = make([]float64, len(j.targets))
 	for i, target := range j.targets {
-		j.saved[i] = criticality * (j.now - o.weight(target, 0, j.late))
+		j.saved[i] = criticality * (j.now - o.weight(target, 0, j.phases))
 		if j.saved[i] > tiny {
 			j.ranked = append(j.ranked, i)
 		}
@@ -517,7 +527,7 @@ func (j *job) setGains() {
 			continue
 		}
 		for _, k := range days {
-			weight := t.from(k, j.late[i])
+			weight := t.from(k, j.phases[i])
 			if t.covers[j.running] {
 				stay[k] += weight
 				if t.awaitsFix && k > 0 {
@@ -1195,10 +1205,10 @@ func (d *draft) fill(groups []*group) bool {
 			if !j.today() || j.upgraded {
 				continue
 			}
-			now := g.outlook.weight(j.running, 0, j.late)
+			now := g.outlook.weight(j.running, 0, j.phases)
 			for target := j.running + 1; target < len(g.outlook.releases); target++ {
 				if j.bundle.fit.goes(j.place, target, j.bundle.to) {
-					raises := float64(j.deployment.Criticality) * (g.outlook.weight(target, 0, j.late) - now)
+					raises := float64(j.deployment.Criticality) * (g.outlook.weight(target, 0, j.phases) - now)
 					fillers = append(fillers, filler{j, target, raises})
 				}
 			}
@@ -1253,7 +1263,7 @@ func (d *draft) fill(groups []*group) bool {
 func (o *outlook) closing(j *job) (goals releaseSet, order []int) {
 	var closable []*threat // the open exposures that some newer release closes
 	for i := range o.threats {
-		if t := &o.threats[i]; t.covers[j.running] && t.lastClear > j.running && !j.deployment.accepts(t.advisory, o.day) {
+		if t := &o.threats[i]; t.covers[j.running] && t.lastClear > j.running && j.phases[i].free == 0 {
 			closable = append(closable, t)
 		}
 	}
@@ -1267,7 +1277,7 @@ func (o *outlook) closing(j *job) (goals releaseSet, order []int) {
 			continue
 		}
 		if len(order) < maxTargets {
-			if w := o.weight(target, 0, j.late); len(order) == 0 || w < bestWeight {
+			if w := o.weight(target, 0, j.phases); len(order) == 0 || w < bestWeight {
 				best, bestWeight = len(order), w
 			}
 		}

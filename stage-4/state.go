@@ -187,6 +187,7 @@ type state struct {
 	advisories  map[string]*advisory
 	byPackage   map[packageID][]*advisory
 	planned     map[int64]int64 // the slots of each day that has a plan
+	made        []madePlan      // the latest plans, see remember
 	answers     map[answerKey]answer
 
 	table  *requirementTable // kept from the last plan while it still applies

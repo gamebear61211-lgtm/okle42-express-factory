@@ -2,8 +2,46 @@ package main
 
 import (
 	"cmp"
+	"container/heap"
+	"math"
 	"slices"
 	"strings"
+)
+
+// The planner schedules upgrades over the coming days and makes today's share
+// of that schedule the plan. What a slot buys is a choice: one upgrade in plain,
+// or one release of a shared package for every deployment that can take it.
+//
+//  1. Every package a deployment runs is a job when newer releases exist. What a
+//     release weighs is the sum, over the days of the horizon, of the expected
+//     weights of the advisories that cover it. Doing the job on one of the
+//     deployment's days saves the difference from that day on.
+//  2. The jobs of a shared package are one group, which needs one slot on each
+//     day it uses. A job in plain is a group of its own.
+//  3. Every day gets a price for a slot, at which the groups that want the day
+//     just fit its slots.
+//  4. Today goes to the choices whose jobs together lose most by waiting for
+//     the later days their group would use.
+//  5. Whoever can take a choice that was bought takes it, unless it is expected
+//     to weigh more than what runs.
+//  6. Slots that are left go to whatever else would close an open exposure
+//     (rule 4 of §1).
+
+const (
+	// horizon is how many days ahead the planner weighs. It is more than a week,
+	// so that every deployment, whatever its windows, has a later chance.
+	horizon = 10
+	// meanDaysToExploit is how long after publication an advisory that will be
+	// exploited is taken to be flagged, on average.
+	meanDaysToExploit = 10.0
+	// exploitedFactor and overdueFactor are the factors of §11.
+	exploitedFactor = 10
+	overdueFactor   = 5
+	// priceRounds bounds the search for prices. It usually settles sooner.
+	priceRounds = 30
+	// maxTargets is how many releases the planner compares for one job, the
+	// most promising first. It keeps a package with thousands of them cheap.
+	maxTargets = 32
 )
 
 type upgrade struct {
@@ -38,77 +76,589 @@ func (c *slotCount) add(id packageID, v version) {
 	}
 }
 
-// upgradesFrom lists the releases a plan may upgrade a running version to,
-// oldest first: the newer ones that are not yanked.
-func upgradesFrom(releases []release, running version) []version {
-	i, found := findRelease(releases, running)
-	if found {
-		i++
+// plan chooses the upgrades of a day. It depends on the state, the day and the
+// slots only, and goes through everything in a fixed order, so the same
+// question always has the same answer.
+func plan(s *state, day int64, slots int) []upgrade {
+	groups := findGroups(s, day)
+	price := dayPrices(groups, futureSlots(s, day, slots))
+	d := &draft{upgrades: []upgrade{}, used: map[place]bool{}, count: newSlotCount(), slots: slots}
+	d.take(pickChoices(todaysChoices(groups, price), slots))
+	d.closeRest(groups)
+	return d.upgrades
+}
+
+// threat is what an advisory is expected to do over the horizon.
+type threat struct {
+	advisory *advisory
+	// before[k] is the expected weight of the first k days, for criticality 1
+	// and never overdue.
+	before [horizon + 1]float64
+	covers []bool // by release
+	// lastClear is the newest release it does not cover and a plan may use, or -1.
+	lastClear int
+	// awaitsFix: it covers the newest release but names a version that fixes
+	// it, so that version is probably about to be released.
+	awaitsFix bool
+}
+
+// expectedFactor is the expected exploit factor of an advisory on a day k days
+// from now. likelihood says whether it will ever be exploited; the longer it
+// has not been, the less likely it still will.
+func expectedFactor(a *advisory, day int64, k int) float64 {
+	if a.ExploitedDay != nil {
+		return exploitedFactor
 	}
-	var targets []version
-	for _, r := range releases[i:] {
+	ever := float64(a.Likelihood) / 1000
+	notYet := math.Exp(-float64(day-a.PublishedDay) / meanDaysToExploit)
+	byThen := ever * notYet * (1 - math.Exp(-float64(k)/meanDaysToExploit)) / (1 - ever + ever*notYet)
+	return 1 + (exploitedFactor-1)*byThen
+}
+
+// from is the expected weight from day k on of an exposure that is overdue
+// from day late on.
+func (t *threat) from(k, late int) float64 {
+	return t.before[horizon] - t.before[k] +
+		(overdueFactor-1)*(t.before[horizon]-t.before[max(k, late)])
+}
+
+// lateFrom is the first day of the horizon on which an exposure with a fix-by
+// day is overdue, or horizon when none is.
+func lateFrom(fixBy, day int64) int {
+	return int(min(max(fixBy+1-day, 0), horizon))
+}
+
+// outlook is what the planner expects of one package.
+type outlook struct {
+	releases []release
+	threats  []threat
+	// promising orders the releases a plan may use by what they would weigh if
+	// every exposure to them were new, lightest first and then newest.
+	promising []int
+}
+
+func newOutlook(s *state, id packageID, day int64) *outlook {
+	o := &outlook{releases: s.releases[id], threats: make([]threat, len(s.byPackage[id]))}
+	newest := len(o.releases) - 1
+	asNew := make([]float64, len(o.releases))
+	for i, a := range s.byPackage[id] {
+		t := &o.threats[i]
+		*t = threat{advisory: a, covers: make([]bool, len(o.releases)), lastClear: -1}
+		for k := range horizon {
+			t.before[k+1] = t.before[k] + float64(a.Severity)*expectedFactor(a, day, k)
+		}
+		weight := t.from(0, lateFrom(day+daysToFix(a.Severity), day))
+		for j, r := range o.releases {
+			if t.covers[j] = a.covers(r.version); t.covers[j] {
+				asNew[j] += weight
+			} else if !r.yanked {
+				t.lastClear = j
+			}
+		}
+		t.awaitsFix = slices.ContainsFunc(a.Ranges, func(r versionRange) bool {
+			return r.Fixed != nil && r.contains(o.releases[newest].version)
+		})
+	}
+	for j, r := range o.releases {
 		if !r.yanked {
-			targets = append(targets, r.version)
+			o.promising = append(o.promising, j)
+		}
+	}
+	slices.SortFunc(o.promising, func(a, b int) int {
+		return cmp.Or(cmp.Compare(asNew[a], asNew[b]), cmp.Compare(b, a))
+	})
+	return o
+}
+
+func (o *outlook) index(v version) int {
+	i, _ := findRelease(o.releases, v) // only releases are run
+	return i
+}
+
+// lateness is lateFrom for a deployment's exposure to each threat: the open
+// one, or the one that an upgrade today would open.
+func (o *outlook) lateness(d *deployment, day int64) []int {
+	late := make([]int, len(o.threats))
+	for i := range o.threats {
+		a := o.threats[i].advisory
+		fixBy := day + daysToFix(a.Severity)
+		if j, open := d.openAdvisory(a.ID); open {
+			fixBy = d.open[j].fixBy
+		}
+		late[i] = lateFrom(fixBy, day)
+	}
+	return late
+}
+
+// weight is what running a release from day k on is expected to weigh, for
+// criticality 1.
+func (o *outlook) weight(release, k int, late []int) float64 {
+	sum := 0.0
+	for i := range o.threats {
+		if o.threats[i].covers[release] {
+			sum += o.threats[i].from(k, late[i])
+		}
+	}
+	return sum
+}
+
+// targets lists the releases to compare for a job: those newer than the running
+// one, the most promising first.
+func (o *outlook) targets(running int) []int {
+	var targets []int
+	for _, j := range o.promising {
+		if j > running {
+			if targets = append(targets, j); len(targets) == maxTargets {
+				break
+			}
 		}
 	}
 	return targets
 }
 
-// plan chooses the upgrades of a day with the starting policy of stage 2: the
-// heaviest open exposures first, each closed by the oldest release that closes
-// it and for which there is a slot.
-func plan(s *state, day int64, slots int) []upgrade {
-	type candidate struct {
-		deployment *deployment
-		exposure   exposure
-		weight     int64
-	}
-	var candidates []candidate
+// job is a package of a deployment that has newer releases to go to.
+type job struct {
+	deployment *deployment
+	running    int
+	late       []int
+	days       []int // the days of the horizon on which a plan may upgrade it
+	targets    []int
+	// saved[i] is the expected weight saved by going to targets[i] today.
+	saved []float64
+	// gain[k] is the same for going to the best target on day k.
+	gain [horizon]float64
+	// followUp[k] is what upgrading on day k to a fix that is still awaited is
+	// expected to save on top, for k of 1 and more.
+	followUp [horizon]float64
+}
+
+func (j *job) today() bool { return j.days[0] == 0 }
+
+// group is the jobs that can share a slot: those of one package, or a single
+// one in plain.
+type group struct {
+	id      packageID
+	outlook *outlook
+	jobs    []*job
+}
+
+func (g *group) shared() bool { return g.id.Ecosystem != plain }
+
+// findGroups makes the groups, in the order of their first deployment.
+func findGroups(s *state, day int64) []*group {
+	var groups []*group
+	outlooks := map[packageID]*outlook{}
+	sharing := map[packageID]*group{}
 	for _, d := range s.order {
-		if d.plannable(day) {
-			for _, e := range d.open {
-				candidates = append(candidates, candidate{d, e, e.weight(d.Criticality, day)})
+		var days []int
+		for k := range horizon {
+			if d.plannable(day + int64(k)) {
+				days = append(days, k)
+			}
+		}
+		if len(days) == 0 {
+			continue
+		}
+		for _, p := range d.Packages {
+			o := outlooks[p.packageID]
+			if o == nil {
+				o = newOutlook(s, p.packageID, day)
+				outlooks[p.packageID] = o
+			}
+			j := newJob(o, d, p.Version, days, day)
+			if j == nil {
+				continue
+			}
+			g := sharing[p.packageID]
+			if g == nil {
+				g = &group{id: p.packageID, outlook: o}
+				groups = append(groups, g)
+				if g.shared() {
+					sharing[p.packageID] = g
+				}
+			}
+			g.jobs = append(g.jobs, j)
+		}
+	}
+	return groups
+}
+
+// newJob returns nil when there is nothing to upgrade to.
+func newJob(o *outlook, d *deployment, runs version, days []int, day int64) *job {
+	j := &job{deployment: d, running: o.index(runs), days: days}
+	j.targets = o.targets(j.running)
+	if len(j.targets) == 0 {
+		return nil
+	}
+	j.late = o.lateness(d, day)
+	criticality := float64(d.Criticality)
+	now := o.weight(j.running, 0, j.late)
+	best := 0
+	for i, target := range j.targets {
+		j.saved = append(j.saved, criticality*(now-o.weight(target, 0, j.late)))
+		if j.saved[i] > j.saved[best] {
+			best = i
+		}
+	}
+	for _, k := range days {
+		j.gain[k] = criticality * (o.weight(j.running, k, j.late) - o.weight(j.targets[best], k, j.late))
+		for i := range o.threats {
+			if t := &o.threats[i]; k > 0 && t.awaitsFix && t.covers[j.running] {
+				j.followUp[k] += criticality * t.from(k, j.late[i])
 			}
 		}
 	}
-	slices.SortFunc(candidates, func(a, b candidate) int {
-		return cmp.Or(cmp.Compare(b.weight, a.weight),
-			strings.Compare(a.deployment.ID, b.deployment.ID),
-			strings.Compare(a.exposure.advisory.ID, b.exposure.advisory.ID))
-	})
+	return j
+}
 
-	type question struct {
-		advisory *advisory
-		key      string
-	}
-	closing := map[question][]version{} // the targets that close an exposure
-	type place struct {
-		deployment string
-		id         packageID
-	}
-	used := map[place]bool{}
-	count := newSlotCount()
-	upgrades := []upgrade{}
-	for _, c := range candidates {
-		id := c.exposure.advisory.packageID
-		p := place{c.deployment.ID, id}
-		if used[p] {
-			continue
-		}
-		q := question{c.exposure.advisory, c.exposure.version.key}
-		targets, known := closing[q]
-		if !known {
-			targets = slices.DeleteFunc(upgradesFrom(s.releases[id], c.exposure.version), c.exposure.advisory.covers)
-			closing[q] = targets
-		}
-		for _, v := range targets {
-			if count.taken < slots || count.joins(id, v) {
-				count.add(id, v)
-				used[p] = true
-				upgrades = append(upgrades, upgrade{p.deployment, id, v})
+// futureSlots is how many slots each day of the horizon is taken to have: a
+// later one as many as its weekday had last.
+func futureSlots(s *state, day int64, slots int) []int {
+	capacity := make([]int, horizon)
+	capacity[0] = slots
+	for k := 1; k < horizon; k++ {
+		capacity[k] = slots
+		for past := day + int64(k%7) - 7; k%7 != 0 && past >= 0 && past >= day-28; past -= 7 {
+			if n, planned := s.planned[past]; planned {
+				capacity[k] = int(n)
 				break
 			}
 		}
 	}
-	return upgrades
+	return capacity
+}
+
+// dayPrices finds a price for a slot on each day at which the groups that would
+// lose most without that day just fit it.
+func dayPrices(groups []*group, capacity []int) []float64 {
+	price := make([]float64, horizon)
+	bids := make([][]float64, horizon)
+	for range priceRounds {
+		for k := range bids {
+			bids[k] = bids[k][:0]
+		}
+		for _, g := range groups {
+			for k, bid := range g.bids(price) {
+				if bid > 0 {
+					bids[k] = append(bids[k], bid)
+				}
+			}
+		}
+		for k, b := range bids {
+			clearing := 0.0
+			if len(b) > capacity[k] {
+				clearing = nthLargest(b, capacity[k])
+			}
+			// Going half the way keeps days from trading places for ever.
+			price[k] += (clearing - price[k]) / 2
+		}
+	}
+	return price
+}
+
+// bids is what the group would pay for a slot on each day: what its jobs would
+// lose without it.
+func (g *group) bids(price []float64) (bids [horizon]float64) {
+	var chosen [horizon]bool
+	if g.shared() {
+		chosen = g.chooseDays(price, 0)
+	}
+	for _, j := range g.jobs {
+		// The best day and the second best, among the days that the job may use.
+		best, second, bestDay := 0.0, 0.0, -1
+		for _, k := range j.days {
+			net := j.gain[k]
+			if !g.shared() {
+				net -= price[k]
+			} else if !chosen[k] {
+				continue
+			}
+			if net > best {
+				best, second, bestDay = net, best, k
+			} else if net > second {
+				second = net
+			}
+		}
+		for _, k := range j.days {
+			other := best
+			if k == bestDay {
+				other = second
+			}
+			bids[k] += max(0, j.gain[k]-other)
+		}
+	}
+	return bids
+}
+
+// chooseDays picks the days, from a first one on, on which the group is worth a
+// slot. It keeps adding the day whose jobs gain most above its price, each job
+// using the best of the days.
+func (g *group) chooseDays(price []float64, first int) (chosen [horizon]bool) {
+	have := make([]float64, len(g.jobs))
+	for {
+		var more [horizon]float64
+		for i, j := range g.jobs {
+			for _, k := range j.days {
+				more[k] += max(0, j.gain[k]-have[i])
+			}
+		}
+		best := -1
+		for k := first; k < horizon; k++ {
+			if more[k] > price[k] && (best < 0 || more[k]-price[k] > more[best]-price[best]) {
+				best = k
+			}
+		}
+		if best < 0 {
+			return chosen
+		}
+		chosen[best] = true
+		for i, j := range g.jobs {
+			if slices.Contains(j.days, best) {
+				have[i] = max(have[i], j.gain[best])
+			}
+		}
+	}
+}
+
+// nthLargest returns the number that n others in the list come before when it
+// is sorted from the largest down. It reorders the list, and takes a fraction of
+// the time of sorting it.
+func nthLargest(list []float64, n int) float64 {
+	low, high := 0, len(list)-1
+	for low < high {
+		pivot := list[(low+high)/2]
+		i, j := low, high
+		for i <= j {
+			for list[i] > pivot {
+				i++
+			}
+			for list[j] < pivot {
+				j--
+			}
+			if i <= j {
+				list[i], list[j] = list[j], list[i]
+				i++
+				j--
+			}
+		}
+		if n <= j {
+			high = j
+		} else if n >= i {
+			low = i
+		} else {
+			break
+		}
+	}
+	return list[n]
+}
+
+// choice is what a slot of today can buy: a release of a package, for the jobs
+// of a group.
+type choice struct {
+	group  *group
+	target int
+	takers []taker
+	worth  float64
+}
+
+type taker struct {
+	job   *job
+	saved float64
+	// loss is what the job loses when it does not go to this target today but
+	// waits for its best later day.
+	loss float64
+}
+
+func todaysChoices(groups []*group, price []float64) []*choice {
+	var choices []*choice
+	for _, g := range groups {
+		var later [horizon]bool
+		if g.shared() {
+			later = g.chooseDays(price, 1)
+		}
+		byTarget := map[int]*choice{}
+		for _, j := range g.jobs {
+			if !j.today() {
+				continue
+			}
+			wait := 0.0
+			if g.shared() {
+				for _, k := range j.days {
+					if later[k] {
+						wait = max(wait, j.gain[k])
+					}
+				}
+			} else {
+				// For a package whose fix is still awaited, doing it today takes a
+				// second slot for the fix, while waiting lets one slot do both.
+				second := 0.0
+				for _, k := range j.days[1:] {
+					second = max(second, j.followUp[k]-price[k])
+					wait = max(wait, j.gain[k]+j.followUp[k]-price[k])
+				}
+				wait -= second
+			}
+			for i, target := range j.targets {
+				c := byTarget[target]
+				if c == nil {
+					c = &choice{group: g, target: target}
+					byTarget[target] = c
+					choices = append(choices, c)
+				}
+				c.takers = append(c.takers, taker{j, j.saved[i], j.saved[i] - wait})
+			}
+		}
+	}
+	return choices
+}
+
+// pickChoices buys one choice after another, always the one that is worth most
+// to the jobs beyond what they already have. Each job uses the best it can.
+func pickChoices(choices []*choice, slots int) []*choice {
+	have := map[*job]float64{}
+	worth := func(c *choice) float64 {
+		sum := 0.0
+		for _, t := range c.takers {
+			sum += max(0, t.loss-have[t.job])
+		}
+		return sum
+	}
+	queue := make(choiceQueue, 0, len(choices))
+	for _, c := range choices {
+		if c.worth = worth(c); c.worth > 0 {
+			queue = append(queue, c)
+		}
+	}
+	heap.Init(&queue)
+	var bought []*choice
+	for len(queue) > 0 && len(bought) < slots {
+		// Buying only ever lowers what the other choices are worth, so the first
+		// is the best once its worth is up to date.
+		c := queue[0]
+		if now := worth(c); now < c.worth {
+			if c.worth = now; now > 0 {
+				heap.Fix(&queue, 0)
+			} else {
+				heap.Pop(&queue)
+			}
+			continue
+		}
+		heap.Pop(&queue)
+		bought = append(bought, c)
+		for _, t := range c.takers {
+			have[t.job] = max(have[t.job], t.loss)
+		}
+	}
+	return bought
+}
+
+// choiceQueue has the choice that is worth most on top. Equal ones go by
+// package, then the newest release, then the deployment.
+type choiceQueue []*choice
+
+func (q choiceQueue) Len() int { return len(q) }
+func (q choiceQueue) Less(i, j int) bool {
+	a, b := q[i], q[j]
+	return cmp.Or(cmp.Compare(b.worth, a.worth), comparePackages(a.group.id, b.group.id),
+		cmp.Compare(b.target, a.target),
+		strings.Compare(a.takers[0].job.deployment.ID, b.takers[0].job.deployment.ID)) < 0
+}
+func (q choiceQueue) Swap(i, j int) { q[i], q[j] = q[j], q[i] }
+func (q *choiceQueue) Push(x any)   { *q = append(*q, x.(*choice)) }
+func (q *choiceQueue) Pop() any {
+	last := len(*q) - 1
+	c := (*q)[last]
+	*q = (*q)[:last]
+	return c
+}
+
+// draft is a plan in the making.
+type draft struct {
+	upgrades []upgrade
+	used     map[place]bool
+	count    *slotCount
+	slots    int
+}
+
+type place struct {
+	deployment *deployment
+	id         packageID
+}
+
+func (d *draft) add(g *group, j *job, target int) {
+	v := g.outlook.releases[target].version
+	d.upgrades = append(d.upgrades, upgrade{j.deployment.ID, g.id, v})
+	d.used[place{j.deployment, g.id}] = true
+	d.count.add(g.id, v)
+}
+
+// take gives every job the best of the choices that were bought, the newest of
+// equals, but none that is expected to weigh more than what runs.
+func (d *draft) take(bought []*choice) {
+	type best struct {
+		choice *choice
+		saved  float64
+	}
+	bests := map[*job]best{}
+	for _, c := range bought {
+		for _, t := range c.takers {
+			b, has := bests[t.job]
+			if t.saved >= 0 && (!has || t.saved > b.saved || t.saved == b.saved && c.target > b.choice.target) {
+				bests[t.job] = best{c, t.saved}
+			}
+		}
+	}
+	for _, c := range bought {
+		for _, t := range c.takers {
+			if bests[t.job].choice == c {
+				d.add(c.group, t.job, c.target)
+			}
+		}
+	}
+}
+
+// closeRest fills the slots that are left with upgrades that close an open
+// exposure although today is not the day for them. Rule 4 of §1 wants them.
+func (d *draft) closeRest(groups []*group) {
+	for _, g := range groups {
+		o := g.outlook
+		for _, j := range g.jobs {
+			if d.count.taken == d.slots {
+				return
+			}
+			if !j.today() || d.used[place{j.deployment, g.id}] {
+				continue
+			}
+			if target := o.closing(j); target >= 0 {
+				d.add(g, j, target)
+			}
+		}
+	}
+}
+
+// closing finds the release that is expected to weigh least among those that
+// close an open exposure of the job, or -1.
+func (o *outlook) closing(j *job) int {
+	var closable []*threat // the open exposures that some newer release closes
+	for i := range o.threats {
+		if t := &o.threats[i]; t.covers[j.running] && t.lastClear > j.running {
+			closable = append(closable, t)
+		}
+	}
+	if len(closable) == 0 {
+		return -1
+	}
+	best, bestWeight, compared := -1, 0.0, 0
+	for _, target := range o.promising {
+		if target <= j.running || !slices.ContainsFunc(closable, func(t *threat) bool { return !t.covers[target] }) {
+			continue
+		}
+		if w := o.weight(target, 0, j.late); best < 0 || w < bestWeight {
+			best, bestWeight = target, w
+		}
+		if compared++; compared == maxTargets {
+			break
+		}
+	}
+	return best
 }

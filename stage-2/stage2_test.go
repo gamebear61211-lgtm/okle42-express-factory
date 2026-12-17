@@ -123,14 +123,12 @@ func TestSharedSlots(t *testing.T) {
 	s.scan("d2", 0, `[`+runs(heron, "libz", "1.1.0")+`,`+runs(plain, "libp", "1.0.0")+`]`)
 	s.scan("d3", 0, `[`+runs(heron, "libz", "1.0.0")+`,`+runs(plain, "libp", "1.0.0")+`]`)
 	s.plan(0, 0, `[]`)
-	// d2 needs 2.0; it is heaviest. The others would go to 1.1, but the plan is
-	// full and only 2.0 still has a slot to share.
-	two := move("d2", heron, "libz", "2.0") + `,` + move("d1", heron, "libz", "2.0") + `,` + move("d3", heron, "libz", "2.0")
+	// 1.1 would close OLD but open MID, so 2.0 is best for all three. A slot
+	// left over goes to libp, where each upgrade takes one.
+	two := move("d1", heron, "libz", "2.0") + `,` + move("d2", heron, "libz", "2.0") + `,` + move("d3", heron, "libz", "2.0")
 	s.plan(7, 1, `[`+two+`]`)
-	s.plan(14, 2, `[`+move("d2", heron, "libz", "2.0")+`,`+move("d2", plain, "libp", "1.1.0")+`,`+
-		move("d1", heron, "libz", "2.0")+`,`+move("d3", heron, "libz", "2.0")+`]`)
-	s.plan(21, 3, `[`+move("d2", heron, "libz", "2.0")+`,`+move("d2", plain, "libp", "1.1.0")+`,`+
-		move("d1", heron, "libz", "1.1")+`,`+move("d3", heron, "libz", "1.1")+`]`)
+	s.plan(14, 2, `[`+two+`,`+move("d2", plain, "libp", "1.1.0")+`]`)
+	s.plan(21, 3, `[`+two+`,`+move("d2", plain, "libp", "1.1.0")+`,`+move("d3", plain, "libp", "1.1.0")+`]`)
 }
 
 func TestYankedOnlyFix(t *testing.T) {
@@ -246,7 +244,7 @@ func TestImportFromStage1(t *testing.T) {
 	b := start(t)
 	b.want(b.do("POST", "/_test/import", "", "", again), 204, "")
 	check(b)
-	b.plan(7, 9, `[`+move("d3", plain, "libz", "1.2.0")+`,`+move("d1", plain, "libz", "1.2.0")+`]`)
+	b.plan(7, 9, `[`+move("d1", plain, "libz", "1.2.0")+`,`+move("d3", plain, "libz", "1.2.0")+`]`)
 
 	for _, altered := range []string{
 		strings.Replace(string(document), stage1Format, exportFormat, 1),

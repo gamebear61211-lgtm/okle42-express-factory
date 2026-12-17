@@ -32,8 +32,16 @@ func (r packageRef) id() packageID { return packageID{cmp.Or(r.Ecosystem, plain)
 
 // release is a released version, with the text it was released with.
 type release struct {
-	version version
-	yanked  bool
+	packageID
+	version  version
+	requires []requirement
+	yanked   bool
+}
+
+// requirement is what a release requires of another package of its ecosystem.
+type requirement struct {
+	Name  string       `json:"package"`
+	Range versionRange `json:"range"`
 }
 
 func findRelease(releases []release, v version) (int, bool) {

@@ -157,7 +157,7 @@ func TestExposuresOpenAndClose(t *testing.T) {
 	}
 	s.scan("d1", 4, libz("1.1.0")) // still inside: the same exposure
 	s.want(s.get("/exposures?deployment_id=d1", "T1"), 200, `{"exposures":[{"deployment_id":"d1","advisory_id":"A",
-		"ecosystem":"plain","package":"libz","version":"1.1.0","opened_day":2,"fix_by":32,"exploited":false,"overdue":false}],"has_more":false}`)
+		"ecosystem":"plain","package":"libz","version":"1.1.0","via":["libz"],"opened_day":2,"fix_by":32,"exploited":false,"overdue":false}],"has_more":false}`)
 	s.scan("d1", 5, libz("1.2.0"))
 	s.scan("d2", 5, `[]`)
 	if got := s.exposures(""); got != "" {

@@ -20,9 +20,10 @@ import (
 // and an export only sends them.
 
 const (
-	exportFormat = "exposure-journal-2"
-	// stage1Format is what the stage-1 service writes. See parseExport.
+	exportFormat = "exposure-journal-3"
+	// What the services of the earlier stages write. See parseExport.
 	stage1Format = "exposure-journal-1"
+	stage2Format = "exposure-journal-2"
 )
 
 // chunk is a part of the journal: whole lines, as a gzip member in base64.
@@ -42,9 +43,9 @@ func pack(lines []byte) chunk {
 }
 
 // exportChecksum covers the chunks and their order.
-func exportChecksum(sums [][sha256.Size]byte) string {
+func exportChecksum(format string, sums [][sha256.Size]byte) string {
 	all := sha256.New()
-	io.WriteString(all, exportFormat+"\n")
+	io.WriteString(all, format+"\n")
 	for _, sum := range sums {
 		all.Write(sum[:])
 	}
@@ -61,7 +62,7 @@ func writeExport(w http.ResponseWriter, h history) {
 		sums = append(sums, c.sum)
 		length += len(c.data) + len(`"",`)
 	}
-	head := fmt.Sprintf(`{"format":%q,"sha256":%q,"data":[`, exportFormat, exportChecksum(sums))
+	head := fmt.Sprintf(`{"format":%q,"sha256":%q,"data":[`, exportFormat, exportChecksum(exportFormat, sums))
 	const tail = `]}`
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Length", strconv.Itoa(len(head)+length-len(`,`)+len(tail)))
@@ -81,15 +82,18 @@ func writeExport(w http.ResponseWriter, h history) {
 var errAltered = errors.New("the document was altered")
 
 // parseExport returns the journal's lines from a document that this service or
-// the stage-1 service made.
+// that of an earlier stage made, and whether it was an earlier one.
 //
-// A stage-1 document has one chunk and a checksum of its own. Its lines need no
-// conversion. They are requests and their answers: a request without an
-// ecosystem means plain here, so replaying it gives the stage-2 state, and its
-// answer is kept as it was given.
-func parseExport(raw []byte) (io.Reader, error) {
+// A stage-1 document has one chunk and a checksum of its own; a stage-2 document
+// differs only in its format. The lines of neither need a conversion. They are
+// requests and their answers: a request without an ecosystem means plain here,
+// and one without requires requires nothing, so replaying it gives this stage's
+// state, and its answer is kept as it was given.
+func parseExport(raw []byte) (lines io.Reader, earlier bool, err error) {
 	o := parseObject(raw)
-	format := o.text("format", func(s string) bool { return s == exportFormat || s == stage1Format })
+	format := o.text("format", func(s string) bool {
+		return s == exportFormat || s == stage2Format || s == stage1Format
+	})
 	sum := o.text("sha256", nonEmpty)
 	var chunks []string
 	if format == stage1Format {
@@ -104,7 +108,7 @@ func parseExport(raw []byte) (io.Reader, error) {
 		}
 	}
 	if err := o.done(); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
 	var packed []io.Reader
@@ -113,13 +117,14 @@ func parseExport(raw []byte) (io.Reader, error) {
 		sums = append(sums, sha256.Sum256([]byte(c)))
 		packed = append(packed, base64.NewDecoder(base64.StdEncoding, strings.NewReader(c)))
 	}
-	want := exportChecksum(sums)
+	want := exportChecksum(format, sums)
 	if format == stage1Format {
 		whole := sha256.Sum256([]byte(stage1Format + "\n" + chunks[0]))
 		want = hex.EncodeToString(whole[:])
 	}
 	if sum != want {
-		return nil, errAltered
+		return nil, false, errAltered
 	}
-	return gzip.NewReader(io.MultiReader(packed...))
+	lines, err = gzip.NewReader(io.MultiReader(packed...))
+	return lines, format != exportFormat, err
 }

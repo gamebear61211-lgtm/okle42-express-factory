@@ -135,6 +135,14 @@ func (o *object) optionalVersion(name, ecosystem string) *version {
 	return &v
 }
 
+func (o *object) versionRange(ecosystem string) versionRange {
+	r := versionRange{o.optionalVersion("introduced", ecosystem), o.optionalVersion("fixed", ecosystem)}
+	if r.Introduced != nil && r.Fixed != nil && r.Introduced.compare(*r.Fixed) >= 0 {
+		o.fail("introduced must be older than fixed")
+	}
+	return r
+}
+
 func (o *object) criticality() int64 { return o.integer("criticality", 1, 5) }
 
 func (o *object) windows() []int64 {
@@ -155,34 +163,61 @@ func (o *object) windows() []int64 {
 
 // --- POST /releases
 
+const maxRequirements = 10
+
 type releaseRequest struct {
 	packageRef
 	Version version `json:"version"`
 	Day     int64   `json:"day"`
+	// Requires is nil when the body has none: to §12 that is another body than
+	// one with an empty list, and it is how the earlier stages' bodies read.
+	Requires []requirement `json:"requires,omitzero"`
 }
 
 func parseRelease(o *object) request {
 	p := o.packageRef()
-	return &releaseRequest{p, o.version("version", p.id().Ecosystem), o.day()}
+	r := &releaseRequest{packageRef: p, Version: o.version("version", p.id().Ecosystem), Day: o.day()}
+	if !o.has("requires") {
+		return r
+	}
+	r.Requires = []requirement{}
+	named := map[string]bool{p.Name: true}
+	o.objects("requires", func(item *object) {
+		one := requirement{Name: item.text("package", packageText.MatchString)}
+		if named[one.Name] {
+			item.fail("%s is the release's own package or is named twice", one.Name)
+		}
+		named[one.Name] = true
+		item.object("range", func(bounds *object) { one.Range = bounds.versionRange(p.id().Ecosystem) })
+		r.Requires = append(r.Requires, one)
+	})
+	if len(r.Requires) > maxRequirements {
+		o.fail("requires must hold at most %d requirements", maxRequirements)
+	}
+	return r
 }
 
 func (r *releaseRequest) day() int64 { return r.Day }
 
-// releaseRecord is how answers name a release.
 type releaseRecord struct {
 	packageID
-	Version version `json:"version"`
-	Day     int64   `json:"day"`
+	Version  version       `json:"version"`
+	Requires []requirement `json:"requires"`
+	Day      int64         `json:"day"`
 }
 
 func (r *releaseRequest) prepare(s *state, _ string) (int, any, *refusal) {
 	if s.released(r.id(), r.Version) != nil {
 		return 0, nil, refuse(http.StatusConflict, "already_released", "%s %s is already released", r.Name, r.Version)
 	}
-	return http.StatusCreated, map[string]any{"release": releaseRecord{r.id(), r.Version, r.Day}}, nil
+	requires := r.Requires
+	if requires == nil {
+		requires = []requirement{}
+	}
+	return http.StatusCreated, map[string]any{"release": releaseRecord{r.id(), r.Version, requires, r.Day}}, nil
 }
 
-func (r *releaseRequest) apply(s *state) { s.addRelease(r.id(), r.Version) }
+func (r *releaseRequest) apply(s *state) { s.addRelease(r.id(), r.Version, r.Requires) }
 
 // --- POST /yanks
 
@@ -199,6 +234,12 @@ func parseYank(o *object) request {
 
 func (r *yankRequest) day() int64 { return r.Day }
 
+type yankRecord struct {
+	packageID
+	Version version `json:"version"`
+	Day     int64   `json:"day"`
+}
+
 func (r *yankRequest) prepare(s *state, _ string) (int, any, *refusal) {
 	release := s.released(r.id(), r.Version)
 	if release == nil {
@@ -207,7 +248,7 @@ func (r *yankRequest) prepare(s *state, _ string) (int, any, *refusal) {
 	if release.yanked {
 		return 0, nil, refuse(http.StatusConflict, "already_yanked", "%s %s is already yanked", r.Name, release.version)
 	}
-	return http.StatusOK, map[string]any{"yank": releaseRecord{r.id(), release.version, r.Day}}, nil
+	return http.StatusOK, map[string]any{"yank": yankRecord{r.id(), release.version, r.Day}}, nil
 }
 
 func (r *yankRequest) apply(s *state) { s.released(r.id(), r.Version).yanked = true }
@@ -233,11 +274,7 @@ func parseAdvisory(o *object) request {
 	}
 	ecosystem := r.id().Ecosystem
 	o.objects("ranges", func(item *object) {
-		one := versionRange{item.optionalVersion("introduced", ecosystem), item.optionalVersion("fixed", ecosystem)}
-		if one.Introduced != nil && one.Fixed != nil && one.Introduced.compare(*one.Fixed) >= 0 {
-			item.fail("introduced must be older than fixed")
-		}
-		r.Ranges = append(r.Ranges, one)
+		r.Ranges = append(r.Ranges, item.versionRange(ecosystem))
 	})
 	if len(r.Ranges) < 1 || len(r.Ranges) > 10 {
 		o.fail("ranges must hold 1 to 10 ranges")
@@ -328,9 +365,9 @@ func (r *scanRequest) prepare(s *state, _ string) (int, any, *refusal) {
 			return 0, nil, refuse(http.StatusConflict, "unknown_release", "%s %s has not been released", p.Name, p.Version)
 		}
 	}
-	d := *s.deployments[r.deploymentID]
-	d.Packages, d.LastScanDay = r.sorted(), &r.Day
-	return http.StatusOK, map[string]any{"deployment": d}, nil
+	record := s.deployments[r.deploymentID].record(s.day)
+	record.Packages, record.LastScanDay = r.sorted(), &r.Day
+	return http.StatusOK, map[string]any{"deployment": record}, nil
 }
 
 func (r *scanRequest) apply(s *state) { s.scan(s.deployments[r.deploymentID], r.sorted(), r.Day) }
@@ -361,22 +398,27 @@ func parseChange(o *object, id string) request {
 
 func (r *changeRequest) day() int64 { return r.Day }
 
-func (r *changeRequest) change(d *deployment) {
+// changed is the settings after the change.
+func (r *changeRequest) changed(now settings) settings {
 	if r.Criticality != nil {
-		d.Criticality = *r.Criticality
+		now.Criticality = *r.Criticality
 	}
 	if r.Windows != nil {
-		d.Windows = r.Windows
+		now.Windows = r.Windows
 	}
+	return now
 }
 
 func (r *changeRequest) prepare(s *state, _ string) (int, any, *refusal) {
-	d := *s.deployments[r.deploymentID]
-	r.change(&d)
-	return http.StatusOK, map[string]any{"deployment": d}, nil
+	record := s.deployments[r.deploymentID].record(s.day)
+	record.settings = r.changed(record.settings)
+	return http.StatusOK, map[string]any{"deployment": record}, nil
 }
 
-func (r *changeRequest) apply(s *state) { r.change(s.deployments[r.deploymentID]) }
+func (r *changeRequest) apply(s *state) {
+	d := s.deployments[r.deploymentID]
+	d.change(r.changed(d.settings), r.Day)
+}
 
 // --- POST /freezes
 

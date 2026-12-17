@@ -40,7 +40,7 @@ func move(deployment, ecosystem, name, version string) string {
 func TestPackagesOfTwoEcosystems(t *testing.T) {
 	s := start(t)
 	s.want(s.post("/releases", "F", `{"package":"libz","version":"1.0.0","day":0}`), 201,
-		`{"release":{"ecosystem":"plain","package":"libz","version":"1.0.0","day":0}}`)
+		`{"release":{"ecosystem":"plain","package":"libz","version":"1.0.0","day":0,"requires":[]}}`)
 	s.want(s.post("/releases", "F", `{"ecosystem":"plain","package":"libz","version":"1.0.0","day":0}`), 409, "already_released")
 	s.releaseIn(wren, "libz", 0, "1.0.0")
 	s.adviseIn(wren, "libz", "W", 50, 0, below("2.0.0"))
@@ -51,7 +51,7 @@ func TestPackagesOfTwoEcosystems(t *testing.T) {
 			runs(crane, "liba", "1.0")+`,`+runs(plain, "libz", "1.0.0")+`,`+runs(wren, "libz", "1.0.0")+`]}}`)
 	row := func(id, ecosystem string) string {
 		return `{"deployment_id":"d1","advisory_id":"` + id + `",` + in(ecosystem, "libz") +
-			`,"version":"1.0.0","opened_day":0,"fix_by":90,"exploited":false,"overdue":false}`
+			`,"version":"1.0.0","via":["libz"],"opened_day":0,"fix_by":90,"exploited":false,"overdue":false}`
 	}
 	s.want(s.get("/exposures", "O"), 200, `{"exposures":[`+row("P", plain)+`,`+row("W", wren)+`],"has_more":false}`)
 	s.want(s.get("/exposures?ecosystem=wren", "T1"), 200, `{"exposures":[`+row("W", wren)+`],"has_more":false}`)
@@ -97,7 +97,7 @@ func TestOneVersionWrittenTwoWays(t *testing.T) {
 	s.scan("d1", 1, `[`+runs(heron, "libz", "2.0")+`]`)
 	s.scan("d1", 5, `[`+runs(heron, "libz", "2.0.0")+`]`)
 	s.want(s.get("/exposures", "O"), 200, `{"exposures":[{"deployment_id":"d1","advisory_id":"A",`+in(heron, "libz")+
-		`,"version":"2.0.0","opened_day":1,"fix_by":31,"exploited":false,"overdue":false}],"has_more":false}`)
+		`,"version":"2.0.0","via":["libz"],"opened_day":1,"fix_by":31,"exploited":false,"overdue":false}],"has_more":false}`)
 	// The yank and the plan name the release as it was released.
 	s.releaseIn(heron, "libz", 5, "2.1", "2.2.0")
 	s.want(s.post("/yanks", "F", `{`+in(heron, "libz")+`,"version":"2.1.0","day":6}`), 200, `{"yank":{`+in(heron, "libz")+`,"version":"2.1","day":6}}`)
@@ -223,10 +223,12 @@ func TestImportFromStage1(t *testing.T) {
 			}
 		}
 		s.want(s.get("/exposures", "O"), 200, `{"exposures":[
-			{"deployment_id":"d1","advisory_id":"A","ecosystem":"plain","package":"libz","version":"1.1.0","opened_day":1,"fix_by":31,"exploited":true,"overdue":false},
-			{"deployment_id":"d3","advisory_id":"A","ecosystem":"plain","package":"libz","version":"1.0.0","opened_day":2,"fix_by":32,"exploited":true,"overdue":false}],"has_more":false}`)
+			{"deployment_id":"d1","advisory_id":"A","ecosystem":"plain","package":"libz","version":"1.1.0","via":["libz"],"opened_day":1,"fix_by":31,"exploited":true,"overdue":false},
+			{"deployment_id":"d3","advisory_id":"A","ecosystem":"plain","package":"libz","version":"1.0.0","via":["libz"],"opened_day":2,"fix_by":32,"exploited":true,"overdue":false}],"has_more":false}`)
 		s.want(s.get("/deployments/d1", "N1"), 200, `{"deployment":{"deployment_id":"d1","team_id":"t1","criticality":4,"windows":[0],
 			"packages":[{"ecosystem":"plain","package":"libz","version":"1.1.0"}],"last_scan_day":3}}`)
+		s.want(s.get("/exposures?as_of=4", "O"), 200, s.get("/exposures", "O").raw)
+		s.want(s.get("/exposures?as_of=3", "O"), 422, "validation_failed")
 		s.want(s.get("/deployments/d1", "T1"), 401, "unauthenticated")
 		s.want(s.post("/releases", "F", `{"package":"new","version":"1.0.0","day":3}`), 409, "stale_time")
 		s.want(s.post("/plans", "O", `{"day":4,"slots":1}`), 409, "already_planned")
@@ -239,7 +241,7 @@ func TestImportFromStage1(t *testing.T) {
 	check(a)
 	again := a.get("/_test/export", "").raw
 	if !strings.Contains(again, exportFormat) {
-		t.Error("an export from stage 2 must be a stage-2 document")
+		t.Error("an export from this service must be a document of this stage")
 	}
 	b := start(t)
 	b.want(b.do("POST", "/_test/import", "", "", again), 204, "")
@@ -249,7 +251,7 @@ func TestImportFromStage1(t *testing.T) {
 	for _, altered := range []string{
 		strings.Replace(string(document), stage1Format, exportFormat, 1),
 		strings.Replace(again, exportFormat, stage1Format, 1),
-		strings.Replace(string(document), stage1Format, "exposure-journal-3", 1),
+		strings.Replace(string(document), stage1Format, "exposure-journal-4", 1),
 		strings.Replace(string(document), "H4sI", "H4sJ", 1),
 	} {
 		b.want(b.do("POST", "/_test/import", "", "", altered), 422, "validation_failed")

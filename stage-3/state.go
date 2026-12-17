@@ -28,6 +28,11 @@ type advisory struct {
 	number int // counts the advisories from 0, in the order they were published
 }
 
+// exploitedBy reports whether the advisory was flagged by the end of a day.
+func (a *advisory) exploitedBy(day int64) bool {
+	return a.ExploitedDay != nil && *a.ExploitedDay <= day
+}
+
 func (a *advisory) covers(v version) bool {
 	return slices.ContainsFunc(a.Ranges, func(r versionRange) bool { return r.contains(v) })
 }
@@ -50,27 +55,40 @@ type installed struct {
 	Version version `json:"version"`
 }
 
-type deployment struct {
-	ID          string      `json:"deployment_id"`
-	TeamID      string      `json:"team_id"`
-	Criticality int64       `json:"criticality"`
-	Windows     []int64     `json:"windows"`
-	Packages    []installed `json:"packages"` // by package
-	LastScanDay *int64      `json:"last_scan_day"`
-
-	open    []exposure // by advisory id
-	freezes []freeze
+// settings is what ops can change of a deployment.
+type settings struct {
+	Criticality int64   `json:"criticality"`
+	Windows     []int64 `json:"windows"`
 }
 
-// runs returns the version of a package the deployment runs.
-func (d *deployment) runs(id packageID) (version, bool) {
-	i, found := slices.BinarySearchFunc(d.Packages, id, func(p installed, id packageID) int {
-		return comparePackages(p.packageID, id)
-	})
-	if !found {
-		return version{}, false
-	}
-	return d.Packages[i].Version, true
+type deployment struct {
+	ID, TeamID string
+	settings
+	running
+	open    []exposure // by advisory id
+	freezes []freeze
+
+	pastSettings past[settings]
+	pastRunning  past[running]
+	closed       []closedExposure // by closedDay
+}
+
+// deploymentRecord is how answers show a deployment.
+type deploymentRecord struct {
+	ID     string `json:"deployment_id"`
+	TeamID string `json:"team_id"`
+	settings
+	running
+}
+
+// record is the deployment as it stood at the end of a day.
+func (d *deployment) record(day int64) deploymentRecord {
+	return deploymentRecord{d.ID, d.TeamID, d.pastSettings.at(day, d.settings), d.pastRunning.at(day, d.running)}
+}
+
+func (d *deployment) change(to settings, day int64) {
+	d.pastSettings.replace(d.settings, day)
+	d.settings = to
 }
 
 func (d *deployment) openAdvisory(id string) (int, bool) {
@@ -92,7 +110,6 @@ func (d *deployment) plannable(day int64) bool {
 
 type exposure struct {
 	advisory  *advisory
-	version   version
 	openedDay int64
 	fixBy     int64
 }
@@ -100,7 +117,7 @@ type exposure struct {
 // weight is the exposure's weight on a day in a deployment of a criticality (§11).
 func (e exposure) weight(criticality, day int64) int64 {
 	w := criticality * e.advisory.Severity
-	if e.advisory.ExploitedDay != nil && *e.advisory.ExploitedDay <= day {
+	if e.advisory.exploitedBy(day) {
 		w *= 10
 	}
 	if day > e.fixBy {
@@ -122,6 +139,7 @@ type answerKey struct{ caller, key string }
 // apply, so playing the same journal always gives the same state.
 type state struct {
 	day         int64 // the highest accepted day
+	earliest    int64 // the first day that can be read back
 	callers     map[string]string
 	tokenOf     map[string]string
 	taken       map[string]bool // every token any caller holds or has held
@@ -156,14 +174,18 @@ func newState(r *resetRequest) *state {
 		s.giveToken(teamCaller(t.TeamID), t.Token)
 	}
 	for _, row := range r.Deployments {
-		d := &deployment{ID: row.DeploymentID, TeamID: row.TeamID, Criticality: row.Criticality,
-			Windows: row.Windows, Packages: []installed{}}
+		d := &deployment{ID: row.DeploymentID, TeamID: row.TeamID,
+			settings: settings{row.Criticality, row.Windows}, running: running{Packages: []installed{}}}
 		s.deployments[d.ID] = d
 		s.order = append(s.order, d)
 	}
 	slices.SortFunc(s.order, func(a, b *deployment) int { return strings.Compare(a.ID, b.ID) })
 	return s
 }
+
+// cameFromEarlierStage notes that everything so far was recorded by an earlier
+// stage's service: only from here on can the past be read.
+func (s *state) cameFromEarlierStage() { s.earliest = s.day }
 
 // apply makes a recorded request part of the state: its answer always, its
 // effect when it was accepted.
@@ -194,9 +216,9 @@ func (s *state) released(id packageID, v version) *release {
 	return &s.releases[id][i]
 }
 
-func (s *state) addRelease(id packageID, v version) {
+func (s *state) addRelease(id packageID, v version, requires []requirement) {
 	i, _ := findRelease(s.releases[id], v)
-	s.releases[id] = slices.Insert(s.releases[id], i, release{version: v})
+	s.releases[id] = slices.Insert(s.releases[id], i, release{packageID: id, version: v, requires: requires})
 }
 
 // addAdvisory publishes an advisory and opens its exposures.
@@ -207,32 +229,62 @@ func (s *state) addAdvisory(a *advisory) {
 	for _, d := range s.order {
 		if v, runs := d.runs(a.packageID); runs && a.covers(v) {
 			i, _ := d.openAdvisory(a.ID)
-			d.open = slices.Insert(d.open, i, newExposure(a, v, a.PublishedDay))
+			d.open = slices.Insert(d.open, i, newExposure(a, a.PublishedDay))
 		}
 	}
 }
 
-func newExposure(a *advisory, v version, day int64) exposure {
-	return exposure{advisory: a, version: v, openedDay: day, fixBy: day + daysToFix(a.Severity)}
+func newExposure(a *advisory, day int64) exposure {
+	return exposure{advisory: a, openedDay: day, fixBy: day + daysToFix(a.Severity)}
 }
 
 // scan replaces what a deployment runs, and opens and closes its exposures. An
-// exposure that still holds keeps its opening and fix-by days, and takes the
-// version as this scan writes it.
+// exposure that still holds keeps its opening and fix-by days.
 func (s *state) scan(d *deployment, packages []installed, day int64) {
+	now := running{packages, &day, reach{}}
+	now.reach = s.resolve(now)
+
 	var open []exposure
+	held := make([]bool, len(d.open))
 	for _, p := range packages {
 		for _, a := range s.byPackage[p.packageID] {
 			if !a.covers(p.Version) {
 				continue
 			}
-			e := newExposure(a, p.Version, day)
-			if i, held := d.openAdvisory(a.ID); held {
-				e.openedDay, e.fixBy = d.open[i].openedDay, d.open[i].fixBy
+			e := newExposure(a, day)
+			if i, found := d.openAdvisory(a.ID); found {
+				e, held[i] = d.open[i], true
 			}
 			open = append(open, e)
 		}
 	}
 	slices.SortFunc(open, func(a, b exposure) int { return strings.Compare(a.advisory.ID, b.advisory.ID) })
-	d.Packages, d.LastScanDay, d.open = packages, &day, open
+	for i, e := range d.open {
+		if !held[i] && e.openedDay < day {
+			d.closed = append(d.closed, closedExposure{e, day})
+		}
+	}
+	d.pastRunning.replace(d.running, day)
+	d.running, d.open = now, open
+}
+
+// resolve finds the releases a scan reported: the requirements between them give
+// its reach. The packages take the releases' strings where those are the same,
+// so that the scans of a quarter do not each hold their own.
+func (s *state) resolve(r running) reach {
+	requires := make([][]int, len(r.Packages))
+	for i := range r.Packages {
+		p := &r.Packages[i]
+		release := s.released(p.packageID, p.Version)
+		p.packageID = release.packageID
+		if p.Version == release.version {
+			p.Version = release.version
+		}
+		for _, one := range release.requires {
+			if j, runs := r.find(packageID{p.Ecosystem, one.Name}); runs {
+				requires[i] = append(requires[i], j)
+			}
+		}
+	}
+	return findReach(requires)
 }

@@ -63,13 +63,13 @@ func randomState(t *testing.T, rng *rand.Rand) *state {
 	for _, id := range ids {
 		for range 8 {
 			if v := random(id); s.released(id, v) == nil {
-				s.addRelease(id, v)
+				s.addRelease(id, v, nil)
 				s.released(id, v).yanked = rng.IntN(4) == 0
 			}
 		}
 	}
 	for i := range 8 {
-		d := &deployment{ID: fmt.Sprintf("d%d", i), Criticality: int64(1 + rng.IntN(5)), Windows: []int64{int64(rng.IntN(2)), 2}}
+		d := &deployment{ID: fmt.Sprintf("d%d", i), settings: settings{int64(1 + rng.IntN(5)), []int64{int64(rng.IntN(2)), 2}}}
 		if rng.IntN(4) == 0 {
 			d.freezes = []freeze{{1, 2}, {2, 3}}
 		}
@@ -156,9 +156,10 @@ func TestPlansKeepTheRules(t *testing.T) {
 		for _, d := range s.order {
 			for _, e := range d.open {
 				id := e.advisory.packageID
+				running, _ := d.runs(id)
 				for _, r := range s.releases[id] {
 					if slices.Contains(d.Windows, day) && !frozen(d) && !used[place{d.ID, id}] && !r.yanked &&
-						r.version.compare(e.version) > 0 && !e.advisory.covers(r.version) {
+						r.version.compare(running) > 0 && !e.advisory.covers(r.version) {
 						t.Fatalf("seed %d: %s %v to %s would close %s", seed, d.ID, id, r.version, e.advisory.ID)
 					}
 				}
@@ -253,13 +254,13 @@ func TestSamePlanOnAnyNumberOfProcessors(t *testing.T) {
 		id := packageID{ecosystems[i%4], fmt.Sprintf("lib%d", i)}
 		ids = append(ids, id)
 		for v := range 6 {
-			s.addRelease(id, parsed(t, id.Ecosystem, fmt.Sprintf("1.%d.0", v)))
+			s.addRelease(id, parsed(t, id.Ecosystem, fmt.Sprintf("1.%d.0", v)), nil)
 		}
 	}
 	slices.SortFunc(ids, comparePackages)
 	rng := rand.New(rand.NewPCG(4, 4))
 	for i := range 100 {
-		d := &deployment{ID: fmt.Sprintf("d%03d", i), Criticality: int64(1 + rng.IntN(5)), Windows: []int64{int64(rng.IntN(7)), 3}}
+		d := &deployment{ID: fmt.Sprintf("d%03d", i), settings: settings{int64(1 + rng.IntN(5)), []int64{int64(rng.IntN(7)), 3}}}
 		s.deployments[d.ID], s.order = d, append(s.order, d)
 		var packages []installed
 		for _, id := range ids {

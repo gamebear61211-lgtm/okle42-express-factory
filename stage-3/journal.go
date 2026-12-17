@@ -13,15 +13,17 @@ import (
 
 // The journal is the service's only durable state: a file of records, one to a
 // line, each behind a checksum. The first record is a reset and every later
-// one a completed request of §12 with its response. A record is written before
+// one a completed request of §12 with its response, or the mark that the records
+// before it are from an earlier stage. A record is written before
 // its response is sent, so what a caller has been told is always in the file.
 //
 // Writes are not synced to the disk one by one: the kernel holds them, so they
 // outlive the process however it ends, but not a crash of the host.
 
-// record is one line of the journal: a reset, or a completed request.
+// record is one line of the journal: a reset, a completed request or the mark.
 type record struct {
 	Reset    json.RawMessage `json:"reset,omitempty"`
+	Earlier  bool            `json:"earlier_stage,omitempty"` // the mark
 	Caller   string          `json:"caller,omitempty"`
 	Key      []byte          `json:"key,omitempty"`
 	Path     string          `json:"path,omitempty"`
@@ -108,6 +110,8 @@ func replay(lines io.Reader) (*state, history, int64, error) {
 				return s, h, offset, err
 			}
 			s = newState(reset)
+		} else if rec.Earlier {
+			s.cameFromEarlierStage()
 		} else {
 			e, ok := findEndpoint(rec.Path)
 			if !ok || e.known != nil && !e.known(s) {

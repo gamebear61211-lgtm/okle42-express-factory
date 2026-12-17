@@ -111,6 +111,15 @@ func (o *object) list(name string) []any {
 	return l
 }
 
+// object reads a field that is an object, handing it to read.
+func (o *object) object(name string, read func(*object)) {
+	item := asObject("it", o.take(name))
+	read(item)
+	if err := item.done(); err != nil {
+		o.fail("%s: %v", name, err)
+	}
+}
+
 // objects reads a list of objects, handing each to read.
 func (o *object) objects(name string, read func(*object)) {
 	for i, v := range o.list(name) {

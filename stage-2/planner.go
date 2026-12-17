@@ -121,7 +121,10 @@ func expectedFactor(a *advisory, day int64, k int) float64 {
 	}
 	ever := float64(a.Likelihood) / 1000
 	notYet := math.Exp(-float64(day-a.PublishedDay) / meanDaysToExploit)
-	byThen := ever * notYet * (1 - math.Exp(-float64(k)/meanDaysToExploit)) / (1 - ever + ever*notYet)
+	byThen := 1 - math.Exp(-float64(k)/meanDaysToExploit)
+	if ever < 1 { // one that is certain to be exploited stays so however old it gets
+		byThen = ever * notYet * byThen / (1 - ever + ever*notYet)
+	}
 	return 1 + (exploitedFactor-1)*byThen
 }
 

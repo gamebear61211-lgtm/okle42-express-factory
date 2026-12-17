@@ -330,6 +330,11 @@ func TestExpectedFactor(t *testing.T) {
 	certain := &advisory{Likelihood: 1000, PublishedDay: 5}
 	near(expectedFactor(certain, 5, 0), 1)
 	near(expectedFactor(certain, 5, 10), 1+9*(1-math.Exp(-1)))
+	for _, day := range []int64{7500, maxDay} { // so old that "not yet" rounds to a chance of 0
+		near(expectedFactor(&advisory{Likelihood: 1000}, day, 10), 1+9*(1-math.Exp(-1)))
+		near(expectedFactor(&advisory{Likelihood: 999}, day, 10), 1)
+		near(expectedFactor(&advisory{Likelihood: 0}, day, 10), 1)
+	}
 	even := &advisory{Likelihood: 500}
 	if expectedFactor(even, 0, 10) <= expectedFactor(even, 20, 10) {
 		t.Error("an advisory that stays unexploited must become less of a threat")

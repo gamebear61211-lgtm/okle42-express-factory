@@ -84,48 +84,94 @@ func (h *history) add(line []byte) {
 	}
 }
 
+// decoded is a line of the journal, read as far as that takes no state. One of
+// reset, rec.Earlier and req says what it is, or err why it cannot be read.
+type decoded struct {
+	line     []byte
+	rec      *record
+	reset    *resetRequest
+	endpoint endpoint
+	req      request
+	err      error
+}
+
+func decode(line []byte) decoded {
+	d := decoded{line: line}
+	if d.rec, d.err = parseLine(line); d.err != nil || d.rec.Earlier {
+		return d
+	}
+	if d.rec.Reset != nil {
+		d.reset, d.err = parseReset(d.rec.Reset)
+		return d
+	}
+	var ok bool
+	if d.endpoint, ok = findEndpoint(d.rec.Path); !ok {
+		d.err = fmt.Errorf("a record has the unknown path %s", d.rec.Path)
+		return d
+	}
+	d.req, d.err = d.endpoint.parseRequest(d.rec.Body)
+	return d
+}
+
+// decodeLines decodes lines in their order, up to the first with an error, ahead
+// of the one who takes them: a long journal is read on two processors. The
+// channel closes when no more is read.
+func decodeLines(lines io.Reader) <-chan decoded {
+	out := make(chan decoded, 64)
+	go func() {
+		defer close(out)
+		r := bufio.NewReaderSize(lines, 1<<16)
+		for {
+			line, err := r.ReadBytes('\n')
+			if err == io.EOF && len(line) == 0 {
+				return
+			}
+			if err != nil && err != io.EOF {
+				out <- decoded{err: err}
+				return
+			}
+			d := decode(line)
+			out <- d
+			if d.err != nil {
+				return
+			}
+		}
+	}()
+	return out
+}
+
 // replay builds the state a sequence of lines describes. A line that cannot be
 // read stops it: replay returns what came before and the offset of that line.
 func replay(lines io.Reader) (*state, history, int64, error) {
 	s, h, offset := newState(nil), history{}, int64(0)
-	r := bufio.NewReaderSize(lines, 1<<16)
-	for first := true; ; first = false {
-		line, err := r.ReadBytes('\n')
-		if err == io.EOF && len(line) == 0 {
-			return s, h, offset, nil
+	ahead := decodeLines(lines)
+	defer func() {
+		for range ahead { // nothing reads lines any more once this returns
 		}
-		if err != nil && err != io.EOF {
-			return s, h, offset, err
+	}()
+	first := true
+	for d := range ahead {
+		if d.err != nil {
+			return s, h, offset, d.err
 		}
-		rec, err := parseLine(line)
-		if err != nil {
-			return s, h, offset, err
-		}
-		if (rec.Reset != nil) != first {
+		if (d.reset != nil) != first {
 			return s, h, offset, errors.New("the reset must be the first record and the only one")
 		}
-		if first {
-			reset, err := parseReset(rec.Reset)
-			if err != nil {
-				return s, h, offset, err
-			}
-			s = newState(reset)
-		} else if rec.Earlier {
+		first = false
+		switch {
+		case d.reset != nil:
+			s = newState(d.reset)
+		case d.rec.Earlier:
 			s.cameFromEarlierStage()
-		} else {
-			e, ok := findEndpoint(rec.Path)
-			if !ok || e.known != nil && !e.known(s) {
-				return s, h, offset, fmt.Errorf("a record has the unknown path %s", rec.Path)
-			}
-			req, err := e.parseRequest(rec.Body)
-			if err != nil {
-				return s, h, offset, err
-			}
-			s.apply(rec, req)
+		case d.endpoint.known != nil && !d.endpoint.known(s):
+			return s, h, offset, fmt.Errorf("a record has the unknown path %s", d.rec.Path)
+		default:
+			s.apply(d.rec, d.req)
 		}
-		h.add(line)
-		offset += int64(len(line))
+		h.add(d.line)
+		offset += int64(len(d.line))
 	}
+	return s, h, offset, nil
 }
 
 // journal is the open file.

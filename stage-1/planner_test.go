@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
@@ -315,6 +316,22 @@ func TestDayPricesFitTheSlots(t *testing.T) {
 	for k, p := range dayPrices(jobs[:5], capacity) {
 		if p != 0 {
 			t.Errorf("day %d costs %v with slots for all", k, p)
+		}
+	}
+}
+
+func TestNthLargest(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3, 3))
+	for range 2000 {
+		list := make([]float64, 1+rng.IntN(40))
+		for i := range list {
+			list[i] = float64(rng.IntN(20))
+		}
+		sorted := slices.Clone(list)
+		slices.Sort(sorted)
+		n := rng.IntN(len(list))
+		if got, want := nthLargest(list, n), sorted[len(sorted)-1-n]; got != want {
+			t.Fatalf("number %d of %v: %v, want %v", n, sorted, got, want)
 		}
 	}
 }

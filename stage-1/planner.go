@@ -296,8 +296,7 @@ func dayPrices(jobs []job, capacity []int) []float64 {
 		for k, b := range bids {
 			clearing := 0.0
 			if len(b) > capacity[k] {
-				slices.Sort(b)
-				clearing = b[len(b)-1-capacity[k]]
+				clearing = nthLargest(b, capacity[k])
 			}
 			// Going half the way keeps days from trading places for ever.
 			step := (clearing - price[k]) / 2
@@ -309,6 +308,38 @@ func dayPrices(jobs []job, capacity []int) []float64 {
 		}
 	}
 	return price
+}
+
+// nthLargest returns the number that n others in the list come before when it
+// is sorted from the largest down. It reorders the list, and takes a fraction of
+// the time of sorting it.
+func nthLargest(list []float64, n int) float64 {
+	low, high := 0, len(list)-1
+	for low < high {
+		pivot := list[(low+high)/2]
+		i, j := low, high
+		for i <= j {
+			for list[i] > pivot {
+				i++
+			}
+			for list[j] < pivot {
+				j--
+			}
+			if i <= j {
+				list[i], list[j] = list[j], list[i]
+				i++
+				j--
+			}
+		}
+		if n <= j {
+			high = j
+		} else if n >= i {
+			low = i
+		} else {
+			break
+		}
+	}
+	return list[n]
 }
 
 // lossByWaiting is what a job loses when it is not done today but on its best

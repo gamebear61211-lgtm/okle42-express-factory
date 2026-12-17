@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -159,4 +160,27 @@ func TestFailedWriteChangesNothing(t *testing.T) {
 	}
 	s.restart()
 	s.want(s.do("POST", "/releases", "F", "lost", body), 201, "")
+}
+
+// A line is a record as json.Marshal writes it, behind its checksum.
+func TestRecordLine(t *testing.T) {
+	response, err := json.Marshal(map[string]string{"a": "<&>\u2028 é", "b": "\\\""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rec := range []*record{
+		{Reset: json.RawMessage(`{"teams":[]}`)},
+		{Caller: "ops", Key: []byte("k\xff"), Path: "/plans", Body: json.RawMessage(`{"day":1}`), Status: 201, Response: response},
+	} {
+		line, err := rec.line()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want, _ := json.Marshal(rec); string(line[9:len(line)-1]) != string(want) {
+			t.Errorf("got  %s\nwant %s", line[9:], want)
+		}
+		if got, err := parseLine(line); err != nil || !reflect.DeepEqual(got, rec) {
+			t.Errorf("read back as %+v, %v", got, err)
+		}
+	}
 }

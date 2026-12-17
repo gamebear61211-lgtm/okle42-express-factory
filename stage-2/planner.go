@@ -4,8 +4,11 @@ import (
 	"cmp"
 	"container/heap"
 	"math"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 )
 
 // The planner schedules upgrades over the coming days and makes today's share
@@ -37,8 +40,12 @@ const (
 	// exploitedFactor and overdueFactor are the factors of §11.
 	exploitedFactor = 10
 	overdueFactor   = 5
-	// priceRounds bounds the search for prices. It usually settles sooner.
-	priceRounds = 20
+	// The search for prices takes priceRounds rounds, and fewer when there is so
+	// much to plan that they would go through more than priceWork days of jobs.
+	// It takes minPriceRounds in any case.
+	priceRounds    = 20
+	minPriceRounds = 6
+	priceWork      = 400_000
 	// maxTargets is how many releases the planner compares for one job, the
 	// most promising first. It keeps a package with thousands of them cheap.
 	maxTargets = 8
@@ -70,8 +77,11 @@ func (c *slotCount) joins(id packageID, v version) bool {
 }
 
 func (c *slotCount) add(id packageID, v version) {
-	if !c.joins(id, v) {
-		c.taken++
+	if c.joins(id, v) {
+		return
+	}
+	c.taken++
+	if id.Ecosystem != plain {
 		c.shared[slotGroup{id, v.key}] = true
 	}
 }
@@ -82,7 +92,7 @@ func (c *slotCount) add(id packageID, v version) {
 func plan(s *state, day int64, slots int) []upgrade {
 	groups := findGroups(s, day)
 	price := dayPrices(groups, futureSlots(s, day, slots))
-	d := &draft{upgrades: []upgrade{}, used: map[place]bool{}, count: newSlotCount(), slots: slots}
+	d := &draft{upgrades: []upgrade{}, count: newSlotCount(), slots: slots}
 	d.take(pickChoices(todaysChoices(groups, price), slots))
 	d.closeRest(groups)
 	return d.upgrades
@@ -185,16 +195,25 @@ func (o *outlook) index(v version) int {
 	return i
 }
 
+// fixDays lists the fix-by days of a deployment's open exposures by the number
+// of their advisory, with 0, which is nobody's fix-by day, for the others.
+func fixDays(d *deployment, advisories int) []int64 {
+	days := make([]int64, advisories)
+	for _, e := range d.open {
+		days[e.advisory.number] = e.fixBy
+	}
+	return days
+}
+
 // lateness is lateFrom for a deployment's exposure to each threat: the open
 // one, or the one that an upgrade today would open.
-func (o *outlook) lateness(d *deployment, running int, day int64) []int {
+func (o *outlook) lateness(fixDays []int64, day int64) []int {
 	late := make([]int, len(o.threats))
 	for i := range o.threats {
 		a := o.threats[i].advisory
-		fixBy := day + daysToFix(a.Severity)
-		if o.threats[i].covers[running] { // then it is open
-			j, _ := d.openAdvisory(a.ID)
-			fixBy = d.open[j].fixBy
+		fixBy := fixDays[a.number]
+		if fixBy == 0 {
+			fixBy = day + daysToFix(a.Severity)
 		}
 		late[i] = lateFrom(fixBy, day)
 	}
@@ -242,6 +261,13 @@ type job struct {
 	// followUp[k] is what upgrading on day k to a fix that is still awaited is
 	// expected to save on top, for k of 1 and more.
 	followUp [horizon]float64
+
+	// What the choices bought for today give the job: pickChoices and take keep
+	// this, to see quickly what a job has.
+	have     float64 // the greatest loss that they spare it
+	goes     *choice // the one it takes, if any
+	saves    float64 // the weight that this saves
+	upgraded bool
 }
 
 func (j *job) today() bool { return j.days[0] == 0 }
@@ -256,12 +282,46 @@ type group struct {
 
 func (g *group) shared() bool { return g.id.Ecosystem != plain }
 
+// inParallel does n things on all processors. Which one does what must not
+// matter: each result has a place of its own.
+func inParallel(n int, do func(i int)) {
+	const batch = 16 // a single thing can be too little work to hand out
+	var taken atomic.Int64
+	var wg sync.WaitGroup
+	for range runtime.GOMAXPROCS(0) {
+		wg.Go(func() {
+			for {
+				end := int(taken.Add(batch))
+				for i := end - batch; i < min(end, n); i++ {
+					do(i)
+				}
+				if end >= n {
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+}
+
 // findGroups makes the groups, in the order of their first deployment.
 func findGroups(s *state, day int64) []*group {
-	var groups []*group
-	outlooks := map[packageID]*outlook{}
-	sharing := map[packageID]*group{}
+	known := map[packageID]int{} // where a package's outlook is
+	var ids []packageID
 	for _, d := range s.order {
+		for _, p := range d.Packages {
+			if _, found := known[p.packageID]; !found {
+				known[p.packageID] = len(ids)
+				ids = append(ids, p.packageID)
+			}
+		}
+	}
+	outlooks := make([]*outlook, len(ids))
+	inParallel(len(ids), func(i int) { outlooks[i] = newOutlook(s, ids[i], day) })
+
+	jobs := make([][]*job, len(s.order)) // by deployment, then by package, with nils
+	inParallel(len(s.order), func(i int) {
+		d := s.order[i]
 		var days []int
 		for k := range horizon {
 			if d.plannable(day + int64(k)) {
@@ -269,24 +329,30 @@ func findGroups(s *state, day int64) []*group {
 			}
 		}
 		if len(days) == 0 {
-			continue
+			return
 		}
-		for _, p := range d.Packages {
-			o := outlooks[p.packageID]
-			if o == nil {
-				o = newOutlook(s, p.packageID, day)
-				outlooks[p.packageID] = o
-			}
-			j := newJob(o, d, p.Version, days, day)
+		fixDays := fixDays(d, len(s.advisories))
+		jobs[i] = make([]*job, len(d.Packages))
+		for n, p := range d.Packages {
+			jobs[i][n] = newJob(outlooks[known[p.packageID]], d, p.Version, fixDays, days, day)
+		}
+	})
+
+	var groups []*group
+	sharing := make([]*group, len(ids))
+	for i, d := range s.order {
+		for n, j := range jobs[i] {
 			if j == nil {
 				continue
 			}
-			g := sharing[p.packageID]
+			id := d.Packages[n].packageID
+			at := known[id]
+			g := sharing[at]
 			if g == nil {
-				g = &group{id: p.packageID, outlook: o}
+				g = &group{id: id, outlook: outlooks[at]}
 				groups = append(groups, g)
 				if g.shared() {
-					sharing[p.packageID] = g
+					sharing[at] = g
 				}
 			}
 			g.jobs = append(g.jobs, j)
@@ -296,13 +362,13 @@ func findGroups(s *state, day int64) []*group {
 }
 
 // newJob returns nil when there is nothing to upgrade to.
-func newJob(o *outlook, d *deployment, runs version, days []int, day int64) *job {
+func newJob(o *outlook, d *deployment, runs version, fixDays []int64, days []int, day int64) *job {
 	j := &job{deployment: d, running: o.index(runs), days: days}
 	j.targets = o.targets(j.running)
 	if len(j.targets) == 0 {
 		return nil
 	}
-	j.late = o.lateness(d, j.running, day)
+	j.late = o.lateness(fixDays, day)
 	criticality := float64(d.Criticality)
 	now := o.weight(j.running, 0, j.late)
 	j.saved = make([]float64, len(j.targets))
@@ -312,13 +378,28 @@ func newJob(o *outlook, d *deployment, runs version, days []int, day int64) *job
 			j.best = i
 		}
 	}
-	for _, k := range days {
-		j.gain[k] = criticality * (o.weight(j.running, k, j.late) - o.weight(j.targets[j.best], k, j.late))
-		for i := range o.threats {
-			if t := &o.threats[i]; k > 0 && t.awaitsFix && t.covers[j.running] {
-				j.followUp[k] += criticality * t.from(k, j.late[i])
+	target := j.targets[j.best]
+	var stay, move [horizon]float64 // the weights from day k on of not going and of going
+	for i := range o.threats {
+		t := &o.threats[i]
+		if !t.covers[j.running] && !t.covers[target] {
+			continue
+		}
+		for _, k := range days {
+			weight := t.from(k, j.late[i])
+			if t.covers[j.running] {
+				stay[k] += weight
+				if t.awaitsFix && k > 0 {
+					j.followUp[k] += criticality * weight
+				}
+			}
+			if t.covers[target] {
+				move[k] += weight
 			}
 		}
+	}
+	for _, k := range days {
+		j.gain[k] = criticality * (stay[k] - move[k])
 	}
 	return j
 }
@@ -345,13 +426,13 @@ func futureSlots(s *state, day int64, slots int) []int {
 func dayPrices(groups []*group, capacity []int) []float64 {
 	price := make([]float64, horizon)
 	bids := make([][]float64, horizon)
-	for range priceRounds {
+	parts := make([][horizon]float64, len(groups))
+	for range rounds(groups) {
+		inParallel(len(groups), func(i int) { parts[i] = groups[i].bids(price) })
 		for k := range bids {
 			bids[k] = bids[k][:0]
-		}
-		for _, g := range groups {
-			for k, bid := range g.bids(price) {
-				if bid > 0 {
+			for i := range parts {
+				if bid := parts[i][k]; bid > 0 {
 					bids[k] = append(bids[k], bid)
 				}
 			}
@@ -374,11 +455,24 @@ func dayPrices(groups []*group, capacity []int) []float64 {
 	return price
 }
 
+// rounds is how many rounds the search for prices takes. It goes by the size of
+// the question and not by a clock, so that the same question has one answer.
+func rounds(groups []*group) int {
+	work := 0
+	for _, g := range groups {
+		for _, j := range g.jobs {
+			work += len(j.days)
+		}
+	}
+	return max(minPriceRounds, min(priceRounds, priceWork/max(work, 1)))
+}
+
 // bids is what the group would pay for a slot on each day: what its jobs would
 // lose without it.
 func (g *group) bids(price []float64) (bids [horizon]float64) {
 	var chosen [horizon]bool
-	if g.shared() {
+	shared := g.shared()
+	if shared {
 		chosen = g.chooseDays(price, 0)
 	}
 	for _, j := range g.jobs {
@@ -386,7 +480,7 @@ func (g *group) bids(price []float64) (bids [horizon]float64) {
 		best, second, bestDay := 0.0, 0.0, -1
 		for _, k := range j.days {
 			net := j.gain[k]
-			if !g.shared() {
+			if !shared {
 				net -= price[k]
 			} else if !chosen[k] {
 				continue
@@ -488,61 +582,70 @@ type taker struct {
 }
 
 func todaysChoices(groups []*group, price []float64) []*choice {
+	parts := make([][]*choice, len(groups))
+	inParallel(len(groups), func(i int) { parts[i] = groups[i].choices(price) })
+	return slices.Concat(parts...)
+}
+
+func (g *group) choices(price []float64) []*choice {
+	if !g.shared() {
+		return g.jobs[0].choices(g, price)
+	}
+	later := g.chooseDays(price, 1)
 	var choices []*choice
-	for _, g := range groups {
-		var later [horizon]bool
-		if g.shared() {
-			later = g.chooseDays(price, 1)
+	byTarget := make([]*choice, len(g.outlook.releases))
+	for _, j := range g.jobs {
+		if !j.today() {
+			continue
 		}
-		byTarget := map[int]*choice{}
-		for _, j := range g.jobs {
-			if !j.today() {
-				continue
+		wait := 0.0
+		for _, k := range j.days {
+			if later[k] {
+				wait = max(wait, j.gain[k])
 			}
-			wait := 0.0
-			if g.shared() {
-				for _, k := range j.days {
-					if later[k] {
-						wait = max(wait, j.gain[k])
-					}
-				}
-			} else {
-				// For a package whose fix is still awaited, doing it today takes a
-				// second slot for the fix, while waiting lets one slot do both.
-				second := 0.0
-				for _, k := range j.days[1:] {
-					second = max(second, j.followUp[k]-price[k])
-					wait = max(wait, j.gain[k]+j.followUp[k]-price[k])
-				}
-				wait -= second
+		}
+		for i, target := range j.targets {
+			c := byTarget[target]
+			if c == nil {
+				c = &choice{group: g, target: target, takers: make([]taker, 0, len(g.jobs))}
+				byTarget[target] = c
+				choices = append(choices, c)
 			}
-			if !g.shared() { // a slot of its own is best spent on the best target
-				choices = append(choices, &choice{group: g, target: j.targets[j.best],
-					takers: []taker{{j, j.saved[j.best], j.saved[j.best] - wait}}})
-				continue
-			}
-			for i, target := range j.targets {
-				c := byTarget[target]
-				if c == nil {
-					c = &choice{group: g, target: target}
-					byTarget[target] = c
-					choices = append(choices, c)
-				}
-				c.takers = append(c.takers, taker{j, j.saved[i], j.saved[i] - wait})
-			}
+			c.takers = append(c.takers, taker{j, j.saved[i], j.saved[i] - wait})
 		}
 	}
 	return choices
 }
 
+// choices is the only choice worth comparing for a job in plain: a slot of its
+// own is best spent on the best target.
+func (j *job) choices(g *group, price []float64) []*choice {
+	if !j.today() {
+		return nil
+	}
+	// For a package whose fix is still awaited, doing it today takes a second
+	// slot for the fix, while waiting lets one slot do both.
+	second, wait := 0.0, 0.0
+	for _, k := range j.days[1:] {
+		second = max(second, j.followUp[k]-price[k])
+		wait = max(wait, j.gain[k]+j.followUp[k]-price[k])
+	}
+	saved := j.saved[j.best]
+	return []*choice{{group: g, target: j.targets[j.best], takers: []taker{{j, saved, saved - (wait - second)}}}}
+}
+
 // pickChoices buys one choice after another, always the one that is worth most
 // to the jobs beyond what they already have. Each job uses the best it can.
 func pickChoices(choices []*choice, slots int) []*choice {
-	have := map[*job]float64{}
+	for _, c := range choices {
+		for _, t := range c.takers {
+			t.job.have = 0
+		}
+	}
 	worth := func(c *choice) float64 {
 		sum := 0.0
 		for _, t := range c.takers {
-			sum += max(0, t.loss-have[t.job])
+			sum += max(0, t.loss-t.job.have)
 		}
 		return sum
 	}
@@ -569,7 +672,7 @@ func pickChoices(choices []*choice, slots int) []*choice {
 		heap.Pop(&queue)
 		bought = append(bought, c)
 		for _, t := range c.takers {
-			have[t.job] = max(have[t.job], t.loss)
+			t.job.have = max(t.job.have, t.loss)
 		}
 	}
 	return bought
@@ -598,42 +701,35 @@ func (q *choiceQueue) Pop() any {
 // draft is a plan in the making.
 type draft struct {
 	upgrades []upgrade
-	used     map[place]bool
 	count    *slotCount
 	slots    int
-}
-
-type place struct {
-	deployment *deployment
-	id         packageID
 }
 
 func (d *draft) add(g *group, j *job, target int) {
 	v := g.outlook.releases[target].version
 	d.upgrades = append(d.upgrades, upgrade{j.deployment.ID, g.id, v})
-	d.used[place{j.deployment, g.id}] = true
 	d.count.add(g.id, v)
+	j.upgraded = true
 }
 
 // take gives every job the best of the choices that were bought, the newest of
 // equals, but none that is expected to weigh more than what runs.
 func (d *draft) take(bought []*choice) {
-	type best struct {
-		choice *choice
-		saved  float64
-	}
-	bests := map[*job]best{}
 	for _, c := range bought {
 		for _, t := range c.takers {
-			b, has := bests[t.job]
-			if t.saved >= 0 && (!has || t.saved > b.saved || t.saved == b.saved && c.target > b.choice.target) {
-				bests[t.job] = best{c, t.saved}
+			if t.saved >= 0 && (t.job.goes == nil || t.saved > t.job.saves || t.saved == t.job.saves && c.target > t.job.goes.target) {
+				t.job.goes, t.job.saves = c, t.saved
 			}
 		}
 	}
+	takers := 0
+	for _, c := range bought {
+		takers += len(c.takers)
+	}
+	d.upgrades = slices.Grow(d.upgrades, takers)
 	for _, c := range bought {
 		for _, t := range c.takers {
-			if bests[t.job].choice == c {
+			if t.job.goes == c {
 				d.add(c.group, t.job, c.target)
 			}
 		}
@@ -649,7 +745,7 @@ func (d *draft) closeRest(groups []*group) {
 			if d.count.taken == d.slots {
 				return
 			}
-			if !j.today() || d.used[place{j.deployment, g.id}] {
+			if !j.today() || j.upgraded {
 				continue
 			}
 			if target := o.closing(j); target >= 0 {

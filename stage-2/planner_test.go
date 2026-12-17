@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"runtime"
 	"slices"
 	"testing"
 )
@@ -243,6 +244,79 @@ func TestOutlookCovers(t *testing.T) {
 	}
 }
 
+// The work is split over the processors, and the plan must not show how.
+func TestSamePlanOnAnyNumberOfProcessors(t *testing.T) {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(0))
+	s := newState(nil)
+	ids := []packageID{}
+	for i := range 40 {
+		id := packageID{ecosystems[i%4], fmt.Sprintf("lib%d", i)}
+		ids = append(ids, id)
+		for v := range 6 {
+			s.addRelease(id, parsed(t, id.Ecosystem, fmt.Sprintf("1.%d.0", v)))
+		}
+	}
+	slices.SortFunc(ids, comparePackages)
+	rng := rand.New(rand.NewPCG(4, 4))
+	for i := range 100 {
+		d := &deployment{ID: fmt.Sprintf("d%03d", i), Criticality: int64(1 + rng.IntN(5)), Windows: []int64{int64(rng.IntN(7)), 3}}
+		s.deployments[d.ID], s.order = d, append(s.order, d)
+		var packages []installed
+		for _, id := range ids {
+			if rng.IntN(2) == 0 {
+				packages = append(packages, installed{id, s.releases[id][rng.IntN(5)].version})
+			}
+		}
+		s.scan(d, packages, 0)
+	}
+	for i := range 120 {
+		id := ids[i%40]
+		s.addAdvisory(&advisory{ID: fmt.Sprintf("A%d", i), packageID: id, Severity: int64(rng.IntN(101)), Likelihood: int64(rng.IntN(1001)),
+			Ranges: []versionRange{{Fixed: &s.releases[id][1+rng.IntN(5)].version}}})
+	}
+	var first string
+	for _, n := range []int{1, 2, 3, 8, 8, 1} {
+		runtime.GOMAXPROCS(n)
+		got := fmt.Sprint(plan(s, 3, 40))
+		if first == "" {
+			first = got
+		}
+		if got != first || got == "[]" {
+			t.Fatalf("on %d processors: %s, on 1: %s", n, got, first)
+		}
+	}
+}
+
+func TestInParallelDoesEachOnce(t *testing.T) {
+	for _, n := range []int{0, 1, 15, 16, 17, 1000} {
+		done := make([]int, n)
+		inParallel(n, func(i int) { done[i]++ })
+		for i, times := range done {
+			if times != 1 {
+				t.Fatalf("%d of %d was done %d times", i, n, times)
+			}
+		}
+	}
+}
+
+func TestRoundsGoByTheWork(t *testing.T) {
+	for _, c := range []struct{ jobs, days, want int }{
+		{0, 0, priceRounds},
+		{2000, 10, priceRounds},
+		{4000, 10, 10},
+		{9000, 10, minPriceRounds},
+		{9000, 2, priceRounds},
+	} {
+		g := &group{}
+		for range c.jobs {
+			g.jobs = append(g.jobs, &job{days: make([]int, c.days)})
+		}
+		if got := rounds([]*group{g}); got != c.want {
+			t.Errorf("%d jobs on %d days: %d rounds, want %d", c.jobs, c.days, got, c.want)
+		}
+	}
+}
+
 func TestExpectedFactor(t *testing.T) {
 	flagged := int64(3)
 	near := func(got, want float64) {
@@ -422,7 +496,8 @@ func TestTakeBestOfBought(t *testing.T) {
 		for _, c := range bought {
 			c.group.outlook = o
 		}
-		d := &draft{used: map[place]bool{}, count: newSlotCount(), slots: 2}
+		d := &draft{count: newSlotCount(), slots: 2}
+		a.goes, b.goes = nil, nil
 		d.take(bought)
 		got := map[string]string{}
 		for _, u := range d.upgrades {

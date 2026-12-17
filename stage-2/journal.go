@@ -31,11 +31,22 @@ type record struct {
 }
 
 func (r *record) line() ([]byte, error) {
-	body, err := json.Marshal(r)
+	// A response can be large, and is JSON from json.Marshal already: it goes in
+	// as it is, where json.Marshal would read all of it again.
+	rest := *r
+	rest.Response = nil
+	body, err := json.Marshal(rest)
 	if err != nil {
 		return nil, err
 	}
-	return fmt.Appendf(nil, "%08x %s\n", crc32.ChecksumIEEE(body), body), nil
+	line := make([]byte, 9, 9+len(body)+len(r.Response)+16)
+	line = append(line, body...)
+	if len(r.Response) > 0 {
+		line = append(line[:len(line)-1], `,"response":`...)
+		line = append(append(line, r.Response...), '}')
+	}
+	copy(line, fmt.Sprintf("%08x ", crc32.ChecksumIEEE(line[9:])))
+	return append(line, '\n'), nil
 }
 
 var errDamaged = errors.New("damaged record")

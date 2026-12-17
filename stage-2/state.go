@@ -24,6 +24,8 @@ type advisory struct {
 	Likelihood   int64          `json:"likelihood"`
 	PublishedDay int64          `json:"published_day"`
 	ExploitedDay *int64         `json:"exploited_day"`
+
+	number int // counts the advisories from 0, in the order they were published
 }
 
 func (a *advisory) covers(v version) bool {
@@ -199,6 +201,7 @@ func (s *state) addRelease(id packageID, v version) {
 
 // addAdvisory publishes an advisory and opens its exposures.
 func (s *state) addAdvisory(a *advisory) {
+	a.number = len(s.advisories)
 	s.advisories[a.ID] = a
 	s.byPackage[a.packageID] = append(s.byPackage[a.packageID], a)
 	for _, d := range s.order {

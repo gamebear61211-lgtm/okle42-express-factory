@@ -1,6 +1,6 @@
 # Express Factory — Dark Factory Hackathon, Exposure track
 
-**Team:** TODO(team name as registered on Starfield Labs)
+**Team:** Okle42
 **Track:** exposure
 **Stages reached:** 1, 2, 3, 4
 

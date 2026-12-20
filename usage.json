@@ -1,0 +1,15 @@
+{
+  "workspace": "/Users/po46/Triplekill/dark-factory/kickoff",
+  "sessions": 3,
+  "models": {
+    "claude-opus-5-5": {
+      "input": 2004,
+      "cache_write": 5331820,
+      "cache_read": 166568871,
+      "output": 1341252,
+      "first": "2026-12-17T07:24:51.621Z",
+      "last": "2026-12-17T19:37:41.847Z",
+      "sessions": 3
+    }
+  }
+}

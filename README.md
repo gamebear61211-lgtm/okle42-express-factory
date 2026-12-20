@@ -6,8 +6,8 @@
 
 Three Band Desktop seats — a Planner (Express Lead), a Builder (Express Author) and a
 Checker (Express Reviewer) — built the Exposure service in one room, stage by stage. The
-only human input in the submitted run is the four stage dispatches (one fixed text per
-stage, changing only the stage number). No human wrote, edited or approved code.
+only human input in the submitted run is the four stage dispatches (one fixed template;
+only the stage number and the starting-folder line change). No human wrote, edited or approved code.
 
 ## How to read this repository
 

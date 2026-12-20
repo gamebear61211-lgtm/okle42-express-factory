@@ -10,19 +10,20 @@ service to a written spec" job.
 |---|---|---|---|---|---|
 | Express Lead | `mandates/express-lead.md` | Claude Code | `claude-opus-5-5` | medium | The plan: numbered work items, each with *Why*, *Done when* and *Out of scope*; order of work; the final "done" call. Writes no product code. |
 | Express Author | `mandates/express-author.md` | Claude Code | `claude-opus-5-5` | medium | All code, tests, `Dockerfile` and `RUN.md`. Hands each item to the Checker with the commit and how to verify it. |
-| Express Reviewer | `mandates/express-reviewer.md` | Claude Code | `claude-opus-5-5` | medium | Accept or reject each work item. Re-runs every check itself from a clean checkout, plus the clean, no-network container check. Never fixes code. |
+| Express Reviewer | `mandates/express-reviewer.md` | Claude Code | `claude-opus-5-5` | medium | Accept or reject each work item. Runs the item's decisive checks itself from a clean checkout, plus the clean, no-network container check; where another seat already ran a check on the same commit, it may cite that report instead of repeating it (the dispatch asks seats not to repeat verified work), and says so. Never fixes code. |
 
 All three seats share one harness and model. We first planned a different model family
 for the Checker (so it would not share the Builder's blind spots); the Codex runtime would
 not start reliably inside Band Desktop on our machine, so we chose three Claude Code seats
 over losing the run. The separation that matters is kept by the mandates instead: the
-Checker trusts no report and reproduces everything itself.
+Checker runs the checks that decide a verdict itself, from a clean checkout.
 
 ## How work flows
 
 1. A human pastes **one fixed dispatch per stage** into the room, addressed to the Lead
    (workspace paths, spec path, target folder, "do not open later stages", "build to the
-   spec, not to the shipped checks"). The four dispatches differ only in the stage number.
+   spec, not to the shipped checks"). The template is below; between stages only the
+   stage number and the line about the starting folder change.
 2. The Lead posts a plan (WI-1, WI-2, …), always starting with a run-setup item: how the
    service is built, started and tested in a clean container with no network.
 3. The Lead hands one work item at a time to the Author. Every item carries *Done when* —
@@ -36,7 +37,7 @@ Checker trusts no report and reproduces everything itself.
 6. When every item is accepted and the full test run passes in the clean container, the
    Lead posts a final report: what was built, what passes, what is known to be missing.
 
-Rules that keep this honest (all in the mandates):
+Rules that keep this honest (in the mandates, or in the dispatch where marked):
 - Foundation before tuning: correctness, restarts, concurrent use and speed are accepted
   first; better results come as a separate, later item.
 - A review runs for at most two cycles; an item rejected three times is re-planned smaller
@@ -44,8 +45,8 @@ Rules that keep this honest (all in the mandates):
 - A skipped, deleted or weakened test is a failure. Code that only works with network
   access is a failure. An item that breaks an earlier one is rejected.
 - Nothing outside the repository and the dispatched workspace is read; later stages'
-  specs, tests and simulators are not opened.
-- One check runs at a time (parallel checks overloaded the machine and timed out).
+  specs, tests and simulators are not opened (dispatch).
+- One check runs at a time (dispatch; parallel checks overloaded the machine and timed out).
 
 ## Setup (to stand it up again)
 
@@ -53,13 +54,31 @@ Rules that keep this honest (all in the mandates):
    `claude-opus-5-5`; paste each mandate into its agent's instructions.
 2. Run every seat from a **clean Claude Code configuration** (its own config directory),
    so the seats load no personal `CLAUDE.md`, memory, hooks, skills or account-synced
-   tools: we launch `claude` with `--disable-slash-commands`, and set
-   `ENABLE_CLAUDEAI_MCP_SERVERS=false`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and
-   `DISABLE_AUTOUPDATER=1`. A global `CLAUDE.md` counts as part of a mandate; ours load none.
-3. Approval policy: Lead and Reviewer "never ask", Author "auto" — nobody is there to
-   approve during the run.
-4. A new room with the three agents, an empty result repository with one initial commit
-   and its own git identity, Docker running, at least 10 GB of free disk.
+   tools. A global `CLAUDE.md` counts as part of a mandate; ours load none. The wrapper we
+   select as each seat's Claude executable (`band provider executable select`):
+
+   ```sh
+   #!/bin/sh
+   export CLAUDE_CONFIG_DIR="$HOME/.claude-df"   # empty config home, signed in once
+   export ENABLE_CLAUDEAI_MCP_SERVERS=false
+   export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
+   export DISABLE_AUTOUPDATER=1
+   for a in "$@"; do
+     case "$a" in -p|--print) exec "$HOME/.local/bin/claude" --disable-slash-commands "$@" ;; esac
+   done
+   exec "$HOME/.local/bin/claude" "$@"
+   ```
+
+   Each seat's runtime: `band runtime template set --as <agent> --transport claude-code-cli
+   --spawn-command claude --claude-permission-mode auto --runtime-model claude-opus-5-5`.
+3. Permissions: all three seats run Claude Code in auto permission mode, so nobody is
+   asked to approve anything during the run (its classifier still refused a few commands,
+   which the seats worked around in the room).
+4. A new room with the three agents, an empty result repository with its own git
+   identity, Docker running, at least 10 GB of free disk. The seats install what they
+   need for checks inside the workspace (Python with Playwright and Chromium for the
+   dashboard, OR-Tools for the Reviewer's plan check, Go images for tests).
+   Our machine: Apple M6, 12 cores, 16 GB RAM, macOS, Docker Desktop.
 5. Restart the Band daemon and confirm each seat answers before dispatching: "Connected"
    did not always mean the model was signed in.
 6. Paste stage 1's dispatch. Paste the next stage's only after the Lead's final report for
@@ -67,23 +86,26 @@ Rules that keep this honest (all in the mandates):
 
 ## The submitted run
 
-Room `Exposure run 2` (`room.json`), 17–18 Dec 2026. Human messages in the room: the four
+Room `Exposure run 2` (`room.json`), 17 Dec 2026 (UTC). Human messages in the room: the four
 dispatches, nothing else.
 
 | Stage | Dispatched (UTC) | Accepted after | Reviewer rejections |
 |---|---|---|---|
 | 1 | 07:24 | 38 min | 1 — WI-2: the RUN.md test command failed on most runs (a flaky concurrency test) |
 | 2 | 08:17 | 75 min | 2 — WI-3: dashboard Refresh followed the wrong token; WI-4: a burst of concurrent plan requests went over the time limit |
-| 3 | 11:33 | 3 h 25 min | 1 — WI-2: three findings from the Reviewer's own check of the plans with an independent constraint solver |
+| 3 | 11:33 | 3 h 25 min | 1 — WI-2: two findings from the Reviewer's own check of the plans with an independent constraint solver, and a burst of 50 plans over 800 ms |
 | 4 | 16:33 | 2 h 56 min | 1 — WI-3: a burst of 50 plans went over its 800 ms margin |
 
 Seats' messages run from 07:24 to 19:37 UTC (12 h 13 min). That includes two waits for the
 shared model quota to reset between stages; stages were dispatched one at a time partly
 so the quota could be checked in between.
 
-Each rejection changed the work: the fix commit follows it in the history and the
-re-check is in the room. Two of the five were findings the shipped checks do not
-exercise (the dashboard state and the 50-request burst margin).
+Each rejection is followed by a fix commit and a re-check in the room. In stage 2
+WI-4 the Author found the burst problem first, the Lead ruled, and the fix landed a
+minute before the Reviewer's verdict. All five findings came from the seats' own tests
+and measurements (a flaky concurrency test, dashboard state after Refresh, bursts of
+concurrent plans against a margin, plans checked by a solver), not from the shipped
+checks.
 
 ## Cost
 
@@ -94,14 +116,15 @@ From `usage.json` (three seats, one model), priced with the harness's own table
 |---|---|---|---|---|
 | 2,004 | 5,331,820 | 166,568,871 | 1,341,252 | **≈ US$86.81** |
 
-Cache reads dominate: every seat re-reads the room and the repository on every turn. The
-Reviewer re-running everything from a clean checkout is the second largest cost, and it
-is the part that caught all five rejections.
+Cache reads dominate: every seat re-reads the room and the repository on every turn.
+`usage.json` is per model, not per seat, so we cannot split the cost between seats. The
+first, abandoned formal run and the practice runs are not included.
 
 ## How the factory catches bad work
 
-- **The Checker reproduces, it never trusts.** Every acceptance is the Reviewer's own run
-  from a fresh clone, plus the clean, no-network container build and start.
+- **The Checker decides on its own runs.** Each verdict rests on checks the Reviewer ran
+  itself from a fresh clone, plus the clean, no-network container build and start; when
+  it relies on a check another seat ran on the same commit, it says so in the verdict.
 - **Margins, not limits.** *Done when* states a measured margin under each stated limit, so
   a service that passes at 950 ms on a quiet machine is still rejected.
 - **Independent oracles for results.** For planning quality the Reviewer built its own
@@ -130,12 +153,49 @@ is the part that caught all five rejections.
   a later stage's harness log (one failing test name and part of an error). It reported
   this itself and the Lead forbade using it. Agents also listed folders and saw later
   stages' file names without opening them.
-- Stage 3/4 planning: on deliberately adversarial fleets the planner left out a
-  schedulable group of upgrades in 19 of 501 cases (stated by the Lead in its final
-  report). We did not see this in the simulations.
+- Stage 3/4 planning: on 501 deliberately adversarial fleets, the Reviewer's solver found
+  19 plans that leave out a schedulable set of upgrades, and 177 it could not settle in
+  its time limit (183 had nothing to add, 122 were complete). The Lead's final report:
+  it knows of no simulated quarter where this happened, but this was logged only for
+  stage-3 simulations, not stage 4.
 - Stage 2: in our own re-check one request in one simulation (of 8) took over 1 s; 68
   further simulations showed no request over 0.15 s. We measured the host stalling
   263 ms at the same moment in an idle control container, but have not proven the cause.
 - Stage 1 has a division by zero that would only be reached about 7,450 days into a run.
 - All commits carry the repository's git identity `Express Factory`; which seat did what
   is in `room.json`.
+
+## The dispatch (stage 2 shown)
+
+Stage 1 says "The result repository is empty: this is the first stage." instead of the
+"Start from a copy" line. Paths are shortened to `<workspace>` here; the room has them
+in full.
+
+```text
+You are the lead seat for our factory. Build stage 2 of four, coordinating the other
+seats. This message is the whole task for stage 2; each stage is dispatched separately.
+
+Workspace root: <workspace>
+Working folder: <workspace>/starfield-buildathon-2026
+Track: exposure
+Result repository: <workspace>/band-work/result
+Check reports: <workspace>/band-work/checks (use a new folder name for each run)
+
+Spec: <workspace>/starfield-buildathon-2026/challenges/exposure/spec/stage-2.md
+Build it in: stage-2/ in the result repository.
+Start from a copy of stage-1/. Do not change any earlier stage folder.
+Do not open the spec, tests or simulator of any later stage. Keep every seat busy within
+this stage. The service needs its own Dockerfile, RUN.md and source in its stage folder.
+
+Rules and scoring are in docs/participant-guide.md in the working folder. Build to the
+specification, not to the shipped checks: they cover only a small part of it. Have the
+reviewer check the stage independently against its whole spec, and post the full
+committed revision in the room when the stage is accepted. Work inside the workspace root
+only.
+
+Save wall-clock time: run independent work in parallel, such as reviewing while checks
+run. Avoid repeating work another seat has already verified. Run one check at a time,
+since parallel checks overload the machine and time out.
+
+When the stage is accepted, post your final report for stage 2 and stop.
+```

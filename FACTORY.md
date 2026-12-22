@@ -107,6 +107,26 @@ and measurements (a flaky concurrency test, dashboard state after Refresh, burst
 concurrent plans against a margin, plans checked by a solver), not from the shipped
 checks.
 
+## Measured result
+
+Measured after the run, outside the band, on the unchanged `stage-*/` folders (22 Dec 2026).
+Each stage was built from a fresh clone and played four simulated quarters (seeds 101–104,
+the last at the largest size) in a container with 2 CPUs and 3 GiB. "Loss removed" is how
+much less the service's plans lose than the starting policy the spec describes.
+
+| Stage | Loss removed, mean | Worst quarter | Largest-size quarter | Slowest request |
+|---|---|---|---|---|
+| 1 | 54.6% | 47.1% | 62.5% | 0.010 s |
+| 2 | 63.4% | 59.7% | 62.5% | 0.011 s |
+| 3 | 79.2% | 65.9% | 77.6% | 0.040 s |
+| 4 | 76.1% | 62.3% | 74.7% | 0.065 s |
+
+None of the 16 quarters broke a rule of the spec. These are our own numbers from the
+published simulators, not the official score: four quarters per stage, one client at a
+time, so the slowest request is not a load test. The measuring tool was written by the
+Checker seat in a separate run by our team; it never entered this room, and no code was
+changed because of these results.
+
 ## Cost
 
 From `usage.json` (three seats, one model), priced with the harness's own table

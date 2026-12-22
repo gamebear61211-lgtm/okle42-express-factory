@@ -23,6 +23,12 @@ Each stage folder is self-contained; start with its `RUN.md`. Every stage builds
 serves from a clean container with no outbound network, and its tests run with
 `--network none`.
 
+## Result at a glance
+
+Against the starting policy in each spec, the service's plans removed 54.6%, 63.4%, 79.2%
+and 76.1% of the loss in stages 1 to 4 (our own measurement, mean of four simulated
+quarters per stage, no rule broken). Method and limits: `FACTORY.md`, "Measured result".
+
 ## Run
 
 ```sh
